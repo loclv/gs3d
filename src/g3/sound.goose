@@ -37,8 +37,8 @@ import g3.physics;
 
 namespace g3;
 
-// Concurrent voices. Events beyond this are dropped, like the stdlib
-// audio mixer's MAX_VOICES; raise it if a scene stacks many impacts.
+// Concurrent voices. When the table is full a new event steals the
+// quietest voice rather than being dropped.
 const SOUND_MAX_VOICES = 64;
 
 // Voice kinds, also the `kind` argument of sound_play.
@@ -335,16 +335,61 @@ fn sound_envelope(age: f32, dur: f32, attack: f32, decay: f32) -> f32 {
     return e;
 }
 
-// Claim a free voice slot, or -1 when all SOUND_MAX_VOICES are active.
+// Claim a voice slot. Free slots first; when the table is full the
+// quietest voice is stolen — a scheduled wait counts as nearly silent,
+// so pending events are the cheapest to lose. Always returns a slot;
+// sound_spawn's argument guards are the only rejection path.
 fn sound_voice_slot() -> i64 {
     for i in SOUND_MAX_VOICES {
         if !g_sound_voices[i].active { return i; }
     }
-    return -1;
+    var best: i64 = 0;
+    var bl = sound_voice_level(0);
+    for i in 1..SOUND_MAX_VOICES {
+        let l = sound_voice_level(i);
+        if l < bl { bl = l; best = i; }
+    }
+    return best;
 }
 
-// Start a voice. freq_end <= 0 holds the pitch at freq. Returns false when
-// the voice table is full or the arguments cannot make a sound.
+// Current contribution of a voice, for steal decisions: amp times the
+// same attack/decay envelope the renderer uses. A voice still inside
+// its scheduling `wait` has not sounded, so it scores near zero.
+fn sound_voice_level(i: i64) -> f32 {
+    let v = g_sound_voices[i];
+    if v.wait > 0.0 { return v.amp * 0.05; }
+    var attack: f32 = 0.001;
+    var decay: f32 = 5.0;
+    if v.kind == SOUND_KIND_THUMP { attack = 0.003; decay = 7.0; }
+    else if v.kind == SOUND_KIND_TONE { attack = 0.005; decay = 3.0; }
+    return v.amp * sound_envelope(v.age, v.dur, attack, decay);
+}
+
+// How many voices are currently active — for meters and tests.
+fn sound_active_voices() -> i64 {
+    var n: i64 = 0;
+    for i in SOUND_MAX_VOICES {
+        if g_sound_voices[i].active { n += 1; }
+    }
+    return n;
+}
+
+// Master-bus soft clipper: transparent below the knee, then a rational
+// compression that approaches ±1 asymptotically (never exceeds it, and
+// stays C1-continuous with the linear region). Replaces a hard clamp so
+// stacked voices saturate musically instead of flattening.
+fn sound_soft_clip(x: f32) -> f32 {
+    const KNEE: f32 = 0.8;
+    let a = abs(x);
+    if a <= KNEE { return x; }
+    let t = a - KNEE;
+    let c = 1.0 - KNEE;
+    let y = KNEE + c * t / (c + t);
+    return if x > 0.0 { y } else { -y };
+}
+
+// Start a voice. freq_end <= 0 holds the pitch at freq. Returns false only
+// on bad arguments — a full voice table steals the quietest voice.
 fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32, pan: f32, delay: f32) -> bool {
     guard kind >= SOUND_KIND_THUMP && kind <= SOUND_KIND_NOISE else { return false; }
     guard dur > 0.0 && amp > 0.0 && delay >= 0.0 else { return false; }
@@ -380,7 +425,7 @@ fn sound_play(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f
 // A collision thump: a pitch-swept low sine for the body plus a short noise
 // click for the contact. `strength` is clamped to [0,1] and drives loudness
 // and length; `pitch` scales both voices (1.0 is a mid knock, higher is a
-// smaller/lighter object). Returns false only when every voice is busy.
+// smaller/lighter object). Returns false only for out-of-range strength.
 fn sound_impact(strength: f32, pitch: f32 = 1.0, pan: f32 = 0.0) -> bool {
     let s = clamp(strength, 0.0, 1.0);
     guard s > 0.001 else { return false; }
@@ -432,6 +477,30 @@ fn sound_explosion(strength: f32 = 1.0, pan: f32 = 0.0) -> bool {
                      0.03, 0.45 * s, 0.95, pan, 0.04) || ok;
     ok = sound_spawn(SOUND_KIND_NOISE, 0.0, 0.0,
                      0.025, 0.3 * s, 0.9, pan, 0.09) || ok;
+    return ok;
+}
+
+// A laser zap: a fast downward pitch sweep plus a short bright noise
+// burst for the discharge.
+fn sound_laser(strength: f32 = 0.7, pan: f32 = 0.0) -> bool {
+    let s = clamp(strength, 0.0, 1.0);
+    guard s > 0.001 else { return false; }
+    g_sound_seed = g_sound_seed * 1664525 + 1013904223;
+    let j = 0.9 + ((g_sound_seed >> 8) as f32) / 8388608.0 * 0.2;
+    var ok = sound_play(SOUND_KIND_TONE, 1500.0 * j, 160.0 * j,
+                        0.09 + 0.08 * s, 0.5 * s, 0.0, pan, 0.0);
+    ok = sound_play(SOUND_KIND_NOISE, 0.0, 0.0,
+                    0.035, 0.3 * s, 0.95, pan, 0.0) || ok;
+    return ok;
+}
+
+// A coin/pickup chime: a short high blip followed by a longer one an
+// eighth-note later — the classic two-note pickup.
+fn sound_coin(strength: f32 = 0.6, pan: f32 = 0.0) -> bool {
+    let s = clamp(strength, 0.0, 1.0);
+    guard s > 0.001 else { return false; }
+    var ok = sound_play(SOUND_KIND_TONE, 988.0, 0.0, 0.09, 0.45 * s, 0.0, pan, 0.0);
+    ok = sound_play(SOUND_KIND_TONE, 1319.0, 0.0, 0.35, 0.45 * s, 0.0, pan, 0.08) || ok;
     return ok;
 }
 
@@ -512,8 +581,8 @@ fn sound_render(dt: f64) {
             mix += rev;
             if stereo { mix_r += rev; }
         }
-        g_sound_pcm.push(clamp(mix * g_sound_volume, -1.0, 1.0));
-        if stereo { g_sound_pcm.push(clamp(mix_r * g_sound_volume, -1.0, 1.0)); }
+        g_sound_pcm.push(sound_soft_clip(mix * g_sound_volume));
+        if stereo { g_sound_pcm.push(sound_soft_clip(mix_r * g_sound_volume)); }
     }
 }
 

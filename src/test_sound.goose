@@ -68,8 +68,14 @@ fn main() {
     for i in g3::SOUND_MAX_VOICES + 8 {
         if g3::sound_play(g3::SOUND_KIND_TONE, 220.0, 0.0, 10.0, 0.5) { spawned += 1; }
     }
-    testing::check(spawned == g3::SOUND_MAX_VOICES, "voice table caps at SOUND_MAX_VOICES");
-    testing::check(!g3::sound_tone(440.0, 0.01, 0.5), "full table rejects new voices");
+    // A full table steals the quietest voice instead of dropping: every
+    // spawn succeeds and the active count stays capped.
+    testing::check(spawned == g3::SOUND_MAX_VOICES + 8 &&
+                   g3::sound_active_voices() == g3::SOUND_MAX_VOICES,
+                   "full table steals, active voices stay capped");
+    testing::check(!g3::sound_play(g3::SOUND_KIND_TONE, -1.0, 0.0, 0.1, 0.5) &&
+                   !g3::sound_play(g3::SOUND_KIND_TONE, 440.0, 0.0, -0.1, 0.5),
+                   "bad arguments still reject");
     g3::sound_clear();
 
     // --- WAV export ------------------------------------------------------
@@ -190,6 +196,30 @@ fn main() {
     g3::sound_render(0.8);
     testing::check(g3::sound_len() == 6400 && g3::sound_pending_peak() > 0.1,
                    "presets render a long tail within bounds");
+
+    // --- more presets ---------------------------------------------------------
+    g3::sound_clear();
+    testing::check(g3::sound_laser(0.8, 0.0) && g3::sound_coin(0.7, 0.0) &&
+                   !g3::sound_laser(0.0) && !g3::sound_coin(-1.0),
+                   "laser and coin presets spawn and reject silence");
+    g3::sound_render(0.5);
+    testing::check(g3::sound_pending_peak() > 0.1, "laser and coin render audibly");
+
+    // --- soft clip limiter ----------------------------------------------------
+    g3::sound_clear();
+    // Eight full-volume tones sum far past ±1; the soft clipper must keep
+    // every sample inside [-1,1] without the flat-top of a hard clamp.
+    for i in 0..8 { g3::sound_tone(300.0 + i * 60.0, 0.05, 1.0); }
+    g3::sound_render(0.05);
+    var clipped: f32 = 0.0;
+    let scpcm = g3::sound_pcm();
+    for i in 0..scpcm.len {
+        let a = abs(scpcm[i]);
+        if a > clipped { clipped = a; }
+    }
+    testing::check(clipped <= 1.0 && clipped > 0.9,
+                   "soft clip saturates smoothly under 1.0");
+    g3::sound_clear();
 
     // --- physics bridge --------------------------------------------------
     // Static floor box, dynamic sphere dropped onto it. The first contact

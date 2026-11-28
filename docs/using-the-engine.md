@@ -118,7 +118,8 @@ What the API gives you:
   `pan` -1..+1; `sound_play` also takes a `delay` seconds head start).
   Per frame spawn events (`sound_impact(strength, pitch,
   pan)`, `sound_tone`, `sound_noise`, the generic `sound_play`, or the
-  `sound_explosion`/`sound_footstep` presets) and
+  `sound_explosion`/`sound_footstep`/`sound_laser`/`sound_coin`
+  presets) and
   call `sound_render(dt)` to append samples. `sound_contacts(scale,
   min_speed)` after `physics_step` turns contact approach speeds into
   mass-pitched impacts — resting contacts stay silent — and
@@ -128,7 +129,10 @@ What the API gives you:
   region, `sound_set_echo(delay, feedback, wet)` for a
   feedback-delay effect, and `sound_set_reverb(wet, damp)` for a
   room-style tail (4 damped combs + 2 allpasses on the mono sum;
-  `sound_clear_reverb`). Read the buffer with `sound_pcm()`, meter it
+  `sound_clear_reverb`). The output stage soft-clips: transparent below
+  0.8, saturating smoothly toward ±1, so stacked voices compress rather
+  than flat-line. `sound_active_voices()` reports live voice count. Read
+  the buffer with `sound_pcm()`, meter it
   with
   `sound_pending_peak()`, stream it with `sound_pending()`/
   `sound_commit()`, and write it with `import g3.sound_wav` +

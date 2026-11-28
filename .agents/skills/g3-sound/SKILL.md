@@ -21,15 +21,19 @@ and (unexported) could feed wasm later.
   `SOUND_KIND_THUMP` (pitch-swept sine, the collision body),
   `SOUND_KIND_TONE` (sine, optionally gliding to `freq_end`),
   `SOUND_KIND_NOISE` (white noise through a one-pole lowpass, `cutoff`
-  0..1 mix amount). `SOUND_MAX_VOICES = 64`; overflow drops the event.
+  0..1 mix amount). `SOUND_MAX_VOICES = 64`; a full table steals the
+  quietest voice (scheduled `wait` voices score near zero) rather than
+  dropping the event — `sound_active_voices()` reports the live count.
 - Every event takes `pan` (-1 left .. +1 right, linear law, ignored in
   mono) and `sound_play` takes a `delay` seconds head start (the voice
   idles `wait -= step` before sounding): `sound_impact(strength, pitch,
   pan)` (thump + brightness-scaled click, deterministic ±6% pitch
   jitter), `sound_tone`, `sound_noise`, generic `sound_play`.
   `sound_explosion(strength, pan)` (low noise burst + thump + delayed
-  low tone) and `sound_footstep(strength, pan)` (two short thumps) are
-  one-call presets — both return false on strength <= 0.
+  crackle), `sound_footstep(strength, pan)` (noise scuff + jittered
+  thump), `sound_laser(strength, pan)` (descending zap + noise burst)
+  and `sound_coin(strength, pan)` (two-note chime using the scheduling
+  delay) are one-call presets — all return false on strength <= 0.
 - `sound_clear()` resets buffer, voices, marks and the contact cooldown.
 
 ## Panning, listener and distance
@@ -62,8 +66,11 @@ and (unexported) could feed wasm later.
   resizable elements, so no per-line structs); `sound_clear()` frees it
   and `sound_init()` disables it — re-set after either.
 
-Effect order per render: voices → panning → master volume → echo →
-reverb on the mono sum → channel write → [-1,1] clamp.
+Effect order per render: voices → panning → echo → reverb on the mono
+sum → master volume → `sound_soft_clip` (rational saturation: linear
+below 0.8, asymptotes to ±1 — no tanh in the Goose stdlib) → channel
+write. `sound_normalize` rescales stored samples and can still exceed
+±1.
 
 ## Reading the buffer
 
@@ -116,9 +123,10 @@ events emitted.
 
 - `goose check src/test_sound.goose` — typechecks the module graph.
 - `G3_NATIVE_CC=/usr/bin/cc goose build --cc tools/native_cc.sh -o
-  build/test_sound src/test_sound.goose && ./build/test_sound` — 50
-  checks: envelopes, bounds, voice cap, WAV header/size (mono + stereo),
-  pending/commit, hard-pan channel energy, master volume/normalize,
-  echo + reverb tail repeats, scheduling delay, presets, listener pan +
-  attenuation on a real dropped-sphere impact, and silence at rest.
+  build/test_sound src/test_sound.goose && ./build/test_sound` — 53
+  checks: envelopes, bounds, voice-steal cap, WAV header/size (mono +
+  stereo), pending/commit, hard-pan channel energy, master
+  volume/normalize, echo + reverb tail repeats, scheduling delay,
+  presets, soft-clip saturation, listener pan + attenuation on a real
+  dropped-sphere impact, and silence at rest.
 - `./build_native.sh --test` runs it with the rest of the suite.

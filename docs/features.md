@@ -106,9 +106,11 @@ and the [Three.js roadmap](threejs-roadmap.md).
   and distance attenuation, per-pair cooldown, silent at rest), a
   master volume/normalize stage, a feedback-delay echo and a
   Freeverb-style reverb (parallel damped combs + allpass diffusion on
-  the mono sum). `sound_explosion`/`sound_footstep` are built-in SFX
-  presets, voices can be scheduled ahead with a start delay, and
-  events export
+  the mono sum). `sound_explosion`/`sound_footstep`/`sound_laser`/
+  `sound_coin` are built-in SFX presets, voices can be scheduled ahead
+  with a start delay, a full voice table steals the quietest voice, and
+  the master bus soft-clips (rational saturation under ±1) instead of
+  hard-clamping. Events export
   16-bit WAV via
   `g3.sound_wav`, and a pending/commit view streams the buffer out in
   chunks.
