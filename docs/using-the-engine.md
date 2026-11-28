@@ -115,16 +115,20 @@ What the API gives you:
   runnable demo.
 * Sound — `import g3.sound` adds a heap-free PCM synthesizer, mono or
   interleaved stereo (`sound_init(rate, channels)`; every event takes a
-  `pan` -1..+1). Per frame spawn events (`sound_impact(strength, pitch,
-  pan)`, `sound_tone`, `sound_noise`, or the generic `sound_play`) and
+  `pan` -1..+1; `sound_play` also takes a `delay` seconds head start).
+  Per frame spawn events (`sound_impact(strength, pitch,
+  pan)`, `sound_tone`, `sound_noise`, the generic `sound_play`, or the
+  `sound_explosion`/`sound_footstep` presets) and
   call `sound_render(dt)` to append samples. `sound_contacts(scale,
   min_speed)` after `physics_step` turns contact approach speeds into
   mass-pitched impacts — resting contacts stay silent — and
   `sound_set_listener(pos, right)` makes each impact pan toward where it
   happened and fade with distance (`SOUND_LISTENER_RANGE`). The master
   bus has `sound_set_volume`, `sound_normalize(target)` for the pending
-  region, and `sound_set_echo(delay, feedback, wet)` for a
-  feedback-delay effect. Read the buffer with `sound_pcm()`, meter it
+  region, `sound_set_echo(delay, feedback, wet)` for a
+  feedback-delay effect, and `sound_set_reverb(wet, damp)` for a
+  room-style tail (4 damped combs + 2 allpasses on the mono sum;
+  `sound_clear_reverb`). Read the buffer with `sound_pcm()`, meter it
   with
   `sound_pending_peak()`, stream it with `sound_pending()`/
   `sound_commit()`, and write it with `import g3.sound_wav` +

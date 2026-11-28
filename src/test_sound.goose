@@ -151,6 +151,46 @@ fn main() {
     g3::sound_clear_echo();
     testing::check(!g3::sound_echo_active(), "clear_echo disables");
 
+    // --- reverb ------------------------------------------------------------
+    g3::sound_clear();
+    testing::check(!g3::sound_set_reverb(1.5, 0.5) && !g3::sound_set_reverb(0.5, -0.1),
+                   "reverb rejects bad arguments");
+    testing::check(g3::sound_set_reverb(0.8, 0.3) && g3::sound_reverb_active(),
+                   "reverb engages");
+    g3::sound_tone(440.0, 0.005, 0.8);
+    g3::sound_render(0.08);
+    var rev_tail: f32 = 0.0;
+    let rpcm = g3::sound_pcm();
+    for i in 400..rpcm.len {
+        let a = abs(rpcm[i]);
+        if a > rev_tail { rev_tail = a; }
+    }
+    testing::check(rev_tail > 0.001, "reverb tail rings past the dry sound");
+    g3::sound_clear_reverb();
+    testing::check(!g3::sound_reverb_active(), "clear_reverb disables");
+
+    // --- scheduling delay ----------------------------------------------------
+    g3::sound_clear();
+    g3::sound_play(g3::SOUND_KIND_TONE, 440.0, 0.0, 0.01, 0.8, 0.0, 0.0, 0.02);
+    g3::sound_render(0.01);
+    var early_peak: f32 = 0.0;
+    let dpcm = g3::sound_pcm();
+    for i in 0..dpcm.len {
+        let a = abs(dpcm[i]);
+        if a > early_peak { early_peak = a; }
+    }
+    testing::check(early_peak < 0.01, "delayed voice stays silent before its time");
+    g3::sound_render(0.02);
+    testing::check(g3::sound_pending_peak() > 0.1, "delayed voice sounds after the wait");
+
+    // --- presets --------------------------------------------------------------
+    g3::sound_clear();
+    testing::check(g3::sound_footstep(0.6, 0.0) && g3::sound_explosion(0.9, 0.0) &&
+                   !g3::sound_footstep(0.0), "presets spawn and reject silence");
+    g3::sound_render(0.8);
+    testing::check(g3::sound_len() == 6400 && g3::sound_pending_peak() > 0.1,
+                   "presets render a long tail within bounds");
+
     // --- physics bridge --------------------------------------------------
     // Static floor box, dynamic sphere dropped onto it. The first contact
     // step has real closing speed; once the sphere rests, contacts stay

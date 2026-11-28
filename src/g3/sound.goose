@@ -59,6 +59,7 @@ struct SoundVoice {
     lpf: f32 = 0.0,         // noise one-pole lowpass state
     cutoff: f32 = 0.25,     // noise lowpass mix amount, (0,1]
     pan: f32 = 0.0,         // -1 left .. +1 right; ignored in mono
+    wait: f32 = 0.0,        // seconds of silence before the voice sounds
 }
 
 var g_sound_rate: f64 = 48000.0;
@@ -93,6 +94,36 @@ var g_echo_delay_s: f64 = 0.0;
 var g_echo_feedback: f32 = 0.0;
 var g_echo_mix: f32 = 0.0;
 var g_echo_buf: f32[>..];
+
+// Reverb: a Freeverb-style bank — parallel feedback combs with a damping
+// one-pole in the loop, then two series allpasses for diffusion. It runs
+// on the mono sum of the mix and returns the same wet signal to every
+// channel, so stereo stays coherent. Delay lines are allocated at
+// sound_set_reverb time for the current rate/channels — set it after
+// sound_init, and re-set after sound_clear (which disables it).
+const SOUND_REVERB_COMBS = 4;
+const SOUND_REVERB_ALLPASS = 2;
+// Comb delay times in seconds, shortest to longest.
+const SOUND_REVERB_COMB_TIMES = [0.0297, 0.0371, 0.0411, 0.0437];
+const SOUND_REVERB_ALLPASS_TIMES = [0.0050, 0.0017];
+const SOUND_REVERB_FEEDBACK = 0.82;
+const SOUND_REVERB_GAIN = 0.3;
+
+// Delay lines live in one growable buffer; each line is a segment with
+// its own ring position, length and filter state (arrays cannot hold
+// resizable elements, so the lines are parallel arrays, not structs).
+// Lines 0..COMBS-1 are the damped feedback combs, the rest the series
+// allpasses.
+const SOUND_REVERB_LINES = SOUND_REVERB_COMBS + SOUND_REVERB_ALLPASS;
+
+var g_rev_on: bool = false;
+var g_rev_wet: f32 = 0.0;
+var g_rev_damp: f32 = 0.0;
+var g_rev_buf: f32[>..];
+var g_rev_off: i64[SOUND_REVERB_LINES];
+var g_rev_len: i64[SOUND_REVERB_LINES];
+var g_rev_pos: i64[SOUND_REVERB_LINES];
+var g_rev_filt: f32[SOUND_REVERB_LINES];
 
 // Last step each contact pair emitted a sound, for the cooldown in
 // sound_contacts. `step` is physics_stats().steps.
@@ -163,12 +194,90 @@ fn sound_clear_echo() {
 
 fn sound_echo_active() -> bool { return g_echo_on; }
 
+fn sound_rev_delay(times: const f64[:], i: i64) -> i64 {
+    return (times[i] * g_sound_rate + 0.5) as i64;
+}
+
+// Append one cleared delay line of `frames` samples to g_rev_buf and
+// record its segment. Returns the line index.
+fn sound_rev_alloc(frames: i64) -> i64 {
+    for i in 0..SOUND_REVERB_LINES {
+        if g_rev_len[i] == 0 {
+            g_rev_off[i] = g_rev_buf.len;
+            g_rev_len[i] = frames;
+            g_rev_pos[i] = 0;
+            g_rev_filt[i] = 0.0;
+            for k in 0..frames { g_rev_buf.push(0.0); }
+            return i;
+        }
+    }
+    return -1;
+}
+
+// Room reverb on the whole mix: `wet` 0..1 is the effected level added on
+// top of the dry signal, `damp` 0..1 darkens the tail (0 bright, 1 fast
+// decay of highs). Runs on the mono sum, so it is decorrelated-free mono
+// — every channel gets the same wet signal. Returns false on bad
+// arguments. Call after sound_init — sound_clear disables the effect and
+// frees the delay lines.
+fn sound_set_reverb(wet: f32, damp: f32) -> bool {
+    guard wet >= 0.0 && wet <= 1.0 && damp >= 0.0 && damp <= 1.0 else { return false; }
+    g_rev_buf.clear();
+    for i in 0..SOUND_REVERB_LINES { g_rev_len[i] = 0; }
+    for c in 0..SOUND_REVERB_COMBS {
+        sound_rev_alloc(sound_rev_delay(SOUND_REVERB_COMB_TIMES, c));
+    }
+    for a in 0..SOUND_REVERB_ALLPASS {
+        sound_rev_alloc(sound_rev_delay(SOUND_REVERB_ALLPASS_TIMES, a));
+    }
+    g_rev_wet = wet;
+    g_rev_damp = damp;
+    g_rev_on = true;
+    return true;
+}
+
+fn sound_clear_reverb() {
+    g_rev_on = false;
+    g_rev_buf.clear();
+    for i in 0..SOUND_REVERB_LINES { g_rev_len[i] = 0; }
+}
+
+fn sound_reverb_active() -> bool { return g_rev_on; }
+
+// One sample through the comb bank + allpass chain. `input` is the mono
+// mix; the return is the wet contribution before the wet gain.
+fn sound_reverb_tick(input: f32) -> f32 {
+    var acc: f32 = 0.0;
+    for c in 0..SOUND_REVERB_COMBS {
+        let idx = g_rev_off[c] + g_rev_pos[c];
+        let delayed = g_rev_buf[idx];
+        // Damping one-pole on the feedback path: highs decay faster.
+        g_rev_filt[c] = delayed * (1.0 - g_rev_damp) + g_rev_filt[c] * g_rev_damp;
+        g_rev_buf[idx] = input + g_rev_filt[c] * SOUND_REVERB_FEEDBACK;
+        acc += delayed;
+        g_rev_pos[c] += 1;
+        if g_rev_pos[c] >= g_rev_len[c] { g_rev_pos[c] = 0; }
+    }
+    // Two series allpasses diffuse the comb sum.
+    var x = acc / SOUND_REVERB_COMBS;
+    for a in SOUND_REVERB_COMBS..SOUND_REVERB_LINES {
+        let idx = g_rev_off[a] + g_rev_pos[a];
+        let delayed = g_rev_buf[idx];
+        g_rev_buf[idx] = x + delayed * 0.5;
+        x = delayed - x;
+        g_rev_pos[a] += 1;
+        if g_rev_pos[a] >= g_rev_len[a] { g_rev_pos[a] = 0; }
+    }
+    return x * SOUND_REVERB_GAIN * g_rev_wet;
+}
+
 // Drop every voice and discard the rendered PCM.
 fn sound_clear() {
     g_sound_pcm.clear();
     g_sound_mark = 0;
     g_sound_marks.clear();
     sound_clear_echo();
+    sound_clear_reverb();
     for i in SOUND_MAX_VOICES {
         g_sound_voices[i] = SoundVoice { .. };
     }
@@ -236,9 +345,9 @@ fn sound_voice_slot() -> i64 {
 
 // Start a voice. freq_end <= 0 holds the pitch at freq. Returns false when
 // the voice table is full or the arguments cannot make a sound.
-fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32, pan: f32) -> bool {
+fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32, pan: f32, delay: f32) -> bool {
     guard kind >= SOUND_KIND_THUMP && kind <= SOUND_KIND_NOISE else { return false; }
-    guard dur > 0.0 && amp > 0.0 else { return false; }
+    guard dur > 0.0 && amp > 0.0 && delay >= 0.0 else { return false; }
     var fq = freq;
     var fe = freq_end;
     if kind != SOUND_KIND_NOISE {
@@ -255,16 +364,17 @@ fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: 
         active: true, kind: kind, freq: fq, freq_end: fe,
         amp: clamp(amp, 0.0, 1.0), dur: dur, age: 0.0, phase: 0.0,
         seed: g_sound_seed | 1, lpf: 0.0, cutoff: cutoff,
-        pan: clamp(pan, -1.0, 1.0),
+        pan: clamp(pan, -1.0, 1.0), wait: delay,
     };
     return true;
 }
 
 // Generic escape hatch: kind is SOUND_KIND_*, freq/freq_end in Hz,
 // dur in seconds, amp in [0,1], cutoff the noise lowpass amount, pan
-// -1..+1 (ignored when the buffer is mono).
-fn sound_play(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32 = 0.25, pan: f32 = 0.0) -> bool {
-    return sound_spawn(kind, freq, freq_end, dur, amp, cutoff, pan);
+// -1..+1 (ignored when the buffer is mono), delay in seconds before the
+// voice starts — schedule a sound ahead of the render that should play it.
+fn sound_play(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32 = 0.25, pan: f32 = 0.0, delay: f32 = 0.0) -> bool {
+    return sound_spawn(kind, freq, freq_end, dur, amp, cutoff, pan, delay);
 }
 
 // A collision thump: a pitch-swept low sine for the body plus a short noise
@@ -280,22 +390,49 @@ fn sound_impact(strength: f32, pitch: f32 = 1.0, pan: f32 = 0.0) -> bool {
     let jitter = 0.94 + ((g_sound_seed >> 8) as f32) / 8388608.0 * 0.12;
     let p = clamp(pitch * jitter, 0.25, 4.0);
     var ok = sound_spawn(SOUND_KIND_THUMP, 115.0 * p, 38.0 * p,
-                         0.10 + 0.25 * s, 0.85 * s, 0.0, pan);
+                         0.10 + 0.25 * s, 0.85 * s, 0.0, pan, 0.0);
     // Harder hits click brighter.
     ok = sound_spawn(SOUND_KIND_NOISE, 0.0, 0.0,
-                     0.015 + 0.03 * s, 0.6 * s, 0.6 + 0.35 * s, pan) || ok;
+                     0.015 + 0.03 * s, 0.6 * s, 0.6 + 0.35 * s, pan, 0.0) || ok;
     return ok;
 }
 
 // A plain enveloped sine, optionally gliding to freq_end (0 keeps freq).
 fn sound_tone(freq: f32, dur: f32, amp: f32, freq_end: f32 = 0.0, pan: f32 = 0.0) -> bool {
-    return sound_spawn(SOUND_KIND_TONE, freq, freq_end, dur, amp, 0.0, pan);
+    return sound_spawn(SOUND_KIND_TONE, freq, freq_end, dur, amp, 0.0, pan, 0.0);
 }
 
 // An enveloped lowpassed noise burst. cutoff is the lowpass mix amount:
 // near 1 is bright, near 0 is a low rumble.
 fn sound_noise(dur: f32, amp: f32, cutoff: f32 = 0.3, pan: f32 = 0.0) -> bool {
-    return sound_spawn(SOUND_KIND_NOISE, 0.0, 0.0, dur, amp, cutoff, pan);
+    return sound_spawn(SOUND_KIND_NOISE, 0.0, 0.0, dur, amp, cutoff, pan, 0.0);
+}
+
+// A footstep: a short banded noise scuff plus a soft pitch-jittered thump.
+fn sound_footstep(strength: f32 = 0.5, pan: f32 = 0.0) -> bool {
+    let s = clamp(strength, 0.0, 1.0);
+    guard s > 0.001 else { return false; }
+    g_sound_seed = g_sound_seed * 1664525 + 1013904223;
+    let j = 0.9 + ((g_sound_seed >> 8) as f32) / 8388608.0 * 0.2;
+    var ok = sound_noise(0.035 + 0.02 * s, 0.35 * s, 0.55, pan);
+    ok = sound_spawn(SOUND_KIND_THUMP, 150.0 * j, 80.0 * j,
+                     0.07, 0.35 * s, 0.0, pan, 0.0) || ok;
+    return ok;
+}
+
+// An explosion: a deep pitch-swept thump, a long lowpassed roar and two
+// delayed crackle bursts.
+fn sound_explosion(strength: f32 = 1.0, pan: f32 = 0.0) -> bool {
+    let s = clamp(strength, 0.0, 1.0);
+    guard s > 0.001 else { return false; }
+    var ok = sound_noise(0.45 + 0.25 * s, 0.85 * s, 0.12, pan);
+    ok = sound_spawn(SOUND_KIND_THUMP, 85.0, 28.0,
+                     0.45 + 0.2 * s, 0.9 * s, 0.0, pan, 0.0) || ok;
+    ok = sound_spawn(SOUND_KIND_NOISE, 0.0, 0.0,
+                     0.03, 0.45 * s, 0.95, pan, 0.04) || ok;
+    ok = sound_spawn(SOUND_KIND_NOISE, 0.0, 0.0,
+                     0.025, 0.3 * s, 0.9, pan, 0.09) || ok;
+    return ok;
 }
 
 // Mix every live voice for `dt` seconds and append the result to the PCM
@@ -320,6 +457,9 @@ fn sound_render(dt: f64) {
                 let age = g_sound_voices[v].age;
                 if age >= dur {
                     g_sound_voices[v].active = false;
+                } else if g_sound_voices[v].wait > 0.0 {
+                    g_sound_voices[v].wait -= step;
+                    if g_sound_voices[v].wait < 0.0 { g_sound_voices[v].wait = 0.0; }
                 } else {
                     var sample: f32 = 0.0;
                     if g_sound_voices[v].kind == SOUND_KIND_NOISE {
@@ -364,6 +504,13 @@ fn sound_render(dt: f64) {
             }
             g_echo_pos += 1;
             if g_echo_pos >= g_echo_frames { g_echo_pos = 0; }
+        }
+        // Reverb on the mono sum, returned equally to every channel.
+        if g_rev_on {
+            let mono_in = if stereo { (mix + mix_r) * 0.5 } else { mix };
+            let rev = sound_reverb_tick(mono_in);
+            mix += rev;
+            if stereo { mix_r += rev; }
         }
         g_sound_pcm.push(clamp(mix * g_sound_volume, -1.0, 1.0));
         if stereo { g_sound_pcm.push(clamp(mix_r * g_sound_volume, -1.0, 1.0)); }

@@ -23,9 +23,13 @@ and (unexported) could feed wasm later.
   `SOUND_KIND_NOISE` (white noise through a one-pole lowpass, `cutoff`
   0..1 mix amount). `SOUND_MAX_VOICES = 64`; overflow drops the event.
 - Every event takes `pan` (-1 left .. +1 right, linear law, ignored in
-  mono): `sound_impact(strength, pitch, pan)` (thump + brightness-scaled
-  click, deterministic ±6% pitch jitter), `sound_tone`, `sound_noise`,
-  generic `sound_play`.
+  mono) and `sound_play` takes a `delay` seconds head start (the voice
+  idles `wait -= step` before sounding): `sound_impact(strength, pitch,
+  pan)` (thump + brightness-scaled click, deterministic ±6% pitch
+  jitter), `sound_tone`, `sound_noise`, generic `sound_play`.
+  `sound_explosion(strength, pan)` (low noise burst + thump + delayed
+  low tone) and `sound_footstep(strength, pan)` (two short thumps) are
+  one-call presets — both return false on strength <= 0.
 - `sound_clear()` resets buffer, voices, marks and the contact cooldown.
 
 ## Panning, listener and distance
@@ -49,6 +53,17 @@ and (unexported) could feed wasm later.
   (`SOUND_ECHO_MAX_SECONDS` = 0.5). `sound_clear_echo()` /
   `sound_echo_active()`. `sound_clear()` and `sound_init()` disable it —
   set echo again after re-init or clear.
+- `sound_set_reverb(wet, damp)` — Freeverb-lite room tail on the mono
+  sum: 4 parallel damped feedback combs (~30–44 ms) feeding 2 series
+  allpasses. `wet` 0..1 scales the tail added over the dry signal, `damp`
+  0..1 darkens it (highs decay faster). `sound_clear_reverb()` /
+  `sound_reverb_active()`. Delay lines live in one growable buffer with
+  parallel offset/len/pos/filt arrays (Goose arrays cannot hold
+  resizable elements, so no per-line structs); `sound_clear()` frees it
+  and `sound_init()` disables it — re-set after either.
+
+Effect order per render: voices → panning → master volume → echo →
+reverb on the mono sum → channel write → [-1,1] clamp.
 
 ## Reading the buffer
 
@@ -94,15 +109,16 @@ events emitted.
   everything rendered afterwards; the pending mark is a sample index, so
   keep the mode fixed for a stream or `sound_clear()` on switch. The echo
   ring is sized for the rate/channels at `sound_set_echo` time — set it
-  after `sound_init`, and re-set after any clear.
+  after `sound_init`, and re-set after any clear. Reverb delay lines are
+  sized in frames at `sound_set_reverb` time — same re-set rule.
 
 ## Verify
 
 - `goose check src/test_sound.goose` — typechecks the module graph.
 - `G3_NATIVE_CC=/usr/bin/cc goose build --cc tools/native_cc.sh -o
-  build/test_sound src/test_sound.goose && ./build/test_sound` — 42
+  build/test_sound src/test_sound.goose && ./build/test_sound` — 50
   checks: envelopes, bounds, voice cap, WAV header/size (mono + stereo),
   pending/commit, hard-pan channel energy, master volume/normalize,
-  echo tail repeats, listener pan + attenuation on a real
-  dropped-sphere impact, and silence at rest.
+  echo + reverb tail repeats, scheduling delay, presets, listener pan +
+  attenuation on a real dropped-sphere impact, and silence at rest.
 - `./build_native.sh --test` runs it with the rest of the suite.
