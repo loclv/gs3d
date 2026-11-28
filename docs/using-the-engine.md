@@ -146,6 +146,20 @@ What the API gives you:
   `sound_pending_peak()`, stream it with `sound_pending()`/
   `sound_commit()`, and write it with `import g3.sound_wav` +
   `sound_write_wav(path)` (or `sound_write_wav_pending` for chunks).
+
+  To hear the synth, build the listenable demos and play the WAVs:
+
+  ```bash
+  goose build --cc tools/native_cc.sh -o build/sample_sound src/sample_sound.goose
+  ./build/sample_sound            # writes build/sound_demo.wav (~31 s stereo)
+  afplay build/sound_demo.wav     # or: open build/sound_demo.wav
+  ```
+
+  `src/sample_sound.goose` covers every voice kind, the bus effects and
+  physics-driven neural impacts; `src/sample_footsteps.goose` renders a
+  short alternating-steps clip to `build/footsteps.wav` for auditioning
+  the `sound_footstep` preset alone. Both take an optional output path
+  argument.
 * Meshes — `mesh_cube(half)`, `mesh_sphere(radius, rings, segments)`,
   `mesh_plane(size, tiles)`, plus `push_vertex`/`push_triangle`/`mesh_close`
   for your own geometry. Pushes stage one mesh and `mesh_close(fv, fi)` closes

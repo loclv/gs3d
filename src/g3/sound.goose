@@ -576,15 +576,18 @@ fn sound_wave(freq: f32, dur: f32, amp: f32, wave: i32, freq_end: f32 = 0.0, pan
     return sound_spawn(SOUND_KIND_WAVE, freq, freq_end, dur, amp, 0.0, pan, 0.0, wave);
 }
 
-// A footstep: a short banded noise scuff plus a soft pitch-jittered thump.
+// A footstep: heel-strike click, banded sole scuff and a soft low thud —
+// the three-layer recipe for a shoe on a hard floor. Pitch jitter keeps
+// a walking sequence from sounding sampled.
 fn sound_footstep(strength: f32 = 0.5, pan: f32 = 0.0) -> bool {
     let s = clamp(strength, 0.0, 1.0);
     guard s > 0.001 else { return false; }
     g_sound_seed = g_sound_seed * 1664525 + 1013904223;
     let j = 0.9 + ((g_sound_seed >> 8) as f32) / 8388608.0 * 0.2;
-    var ok = sound_noise(0.035 + 0.02 * s, 0.35 * s, 0.55, pan);
-    ok = sound_spawn(SOUND_KIND_THUMP, 150.0 * j, 80.0 * j,
-                     0.07, 0.35 * s, 0.0, pan, 0.0) || ok;
+    var ok = sound_noise(0.012 + 0.008 * s, 0.45 * s, 0.85, pan);
+    ok = sound_noise(0.05 + 0.04 * s, 0.35 * s, 0.45, pan) || ok;
+    ok = sound_spawn(SOUND_KIND_THUMP, 115.0 * j, 55.0 * j,
+                     0.08 + 0.04 * s, 0.45 * s, 0.0, pan, 0.0) || ok;
     return ok;
 }
 

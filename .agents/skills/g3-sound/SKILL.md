@@ -161,7 +161,11 @@ events emitted.
   staying silent at rest.
 - `./build_native.sh --test` runs it with the rest of the suite.
 - Listen by ear: `goose build --cc tools/native_cc.sh -o build/sample_sound
-  src/sample_sound.goose && ./build/sample_sound [out.wav]` — a ~32 s
+  src/sample_sound.goose && ./build/sample_sound [out.wav]` — a ~31 s
   stereo demo (waveforms, presets, neural impacts sweeping material,
   arpeggio, physics impacts through a listener) written to
-  `build/sound_demo.wav` by default.
+  `build/sound_demo.wav` by default; play it with `afplay` or `open`.
+  `src/sample_footsteps.goose` does the same for the `sound_footstep`
+  preset alone → `build/footsteps.wav` (~6 s of alternating L/R steps).
+  On machines where the default C compiler is broken, prefix builds
+  with `G3_NATIVE_CC=/usr/bin/cc`.

@@ -29,7 +29,8 @@
 | `src/test_game.goose` | Beacon Run rules: scoring, win/lose, reset |
 | `src/test_siege.goose` | Rift Siege rules plus the physics solver checks: colliders, contacts, raycasts, water |
 | `src/test_sound.goose` | sound synth checks: envelopes, PCM bounds, voice cap, WAV bytes, physics-contact impacts |
-| `src/sample_sound.goose` | listenable ~32 s stereo demo → `build/sound_demo.wav`: waveforms, presets, neural impacts, arpeggio, physics impacts |
+| `src/sample_sound.goose` | listenable ~31 s stereo demo → `build/sound_demo.wav`: waveforms, presets, neural impacts, arpeggio, physics impacts |
+| `src/sample_footsteps.goose` | listenable ~6 s footstep demo → `build/footsteps.wav`: alternating L/R steps |
 | `src/benchmark_transforms.goose` | native transform benchmark |
 | `src/benchmark_physics*.goose` | headless solver benchmarks |
 | `src/game_web.goose` | Beacon Run browser entry point (`--game`) |
