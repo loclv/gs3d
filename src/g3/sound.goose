@@ -61,7 +61,7 @@ const SOUND_KIND_NEURAL = 4;
 
 // Learned impact model dimensions — must match PSI / NMODAL in
 // tools/train_sound.py (the generated coefficient file assumes them).
-const SOUND_NEURAL_PSI = 14;
+const SOUND_NEURAL_PSI = 20;
 const SOUND_NEURAL_NMODAL = 4;
 
 // Modal partial ratios for SOUND_KIND_NEURAL voices — must match
@@ -462,24 +462,31 @@ fn sound_neural_env(psi: f32[:], col: i64) -> f32 {
 // regression (tools/train_sound.py) giving each modal partial its own
 // learned envelope over the psi basis, plus learned noise and constant
 // terms. `osc` holds sin/cos pairs per partial (osc[i*2]=sin, [i*2+1]=
-// cos). ~150 multiply-adds per call.
+// cos). ~160 multiply-adds per call.
 fn sound_neural_run(u: f32, mat: f32, f01: f32, osc: f32[:], noise: f32) -> f32 {
     // Envelope basis — must match psi_matrix in tools/train_sound.py.
     var psi: f32[SOUND_NEURAL_PSI];
+    var u4 = u * u * u * u;
     psi[0] = 1.0;
     psi[1] = u;
     psi[2] = u * u;
     psi[3] = u * u * u;
-    psi[4] = u * u * u * u;
-    psi[5] = mat;
-    psi[6] = mat * u;
-    psi[7] = mat * u * u;
-    psi[8] = mat * u * u * u;
-    psi[9] = mat * u * u * u * u;
-    psi[10] = f01;
-    psi[11] = f01 * u;
-    psi[12] = f01 * u * u;
-    psi[13] = f01 * mat;
+    psi[4] = u4;
+    psi[5] = u4 * u;
+    psi[6] = mat;
+    psi[7] = mat * u;
+    psi[8] = mat * u * u;
+    psi[9] = mat * u * u * u;
+    psi[10] = mat * u4;
+    psi[11] = mat * mat;
+    psi[12] = mat * mat * u;
+    psi[13] = mat * mat * u * u;
+    psi[14] = f01;
+    psi[15] = f01 * u;
+    psi[16] = f01 * u * u;
+    psi[17] = f01 * mat;
+    psi[18] = f01 * mat * u;
+    psi[19] = f01 * f01;
     var y: f32 = 0.0;
     var col: i64 = 0;
     for i in 0..SOUND_NEURAL_NMODAL {
@@ -641,7 +648,7 @@ fn sound_bell(strength: f32 = 0.6, pan: f32 = 0.0) -> bool {
 // sound directly from the event parameters — strength, pitch (base
 // modal frequency), and `material` 0..1 (0 dull wood, 1 bright metal).
 // This is the ML counterpart of sound_impact: physics features in,
-// learned waveform out. ~150 multiply-adds per sample per voice.
+// learned waveform out. ~160 multiply-adds per sample per voice.
 fn sound_neural_impact(strength: f32, pitch: f32 = 1.0, material: f32 = 0.5, pan: f32 = 0.0) -> bool {
     let s = clamp(strength, 0.0, 1.0);
     guard s > 0.001 else { return false; }

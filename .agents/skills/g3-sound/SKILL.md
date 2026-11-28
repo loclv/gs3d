@@ -46,7 +46,7 @@ and (unexported) could feed wasm later.
   — the ML voice. A factored ridge regression (classical ML, fit
   offline) gives each of 4 modal partials its own learned envelope over
   a 14-term polynomial basis in normalized age, material and
-  frequency, plus learned noise and constant terms — ~150 MACs/sample.
+  frequency, plus learned noise and constant terms — ~160 MACs/sample.
   Coefficients are generated into `src/g3/sound_neural.goose` by
   `tools/train_sound.py` (needs numpy; venv at /tmp/sndml). Partial
   phases in the training target are FIXED constants — random phases are

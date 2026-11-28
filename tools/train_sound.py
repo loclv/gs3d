@@ -28,48 +28,63 @@ import numpy as np
 FS = 22050          # training rate; inputs are continuous-time so any rate works
 NMODAL = 4
 MODAL = np.array([1.0, 2.76, 5.40, 8.93])
-PART_AMP = np.array([1.0, 0.55, 0.30, 0.16])
 # Fixed partial phases: random phases would be unlearnable — the model's
 # quadrature coefficients are functions of (u, mat, freq) only, so any
 # per-example phase randomness averages them to zero.
 PART_PHI = np.array([0.0, 0.9, 1.7, 2.6])
-PSI = 14            # envelope basis size — must match sound.goose
-EXAMPLES = 256
+PSI = 20            # envelope basis size — must match sound.goose
+EXAMPLES = 512
 RIDGE = 1e-4
 SEED = 20240607
 
 # Envelope basis over (u, mat, f01): polynomial terms the decays need.
+# Must match the psi[] fill in sound_neural_run, term for term.
 def psi_matrix(u, mat, f01):
     m = mat[:, None] if mat.ndim else mat
     cols = [
-        np.ones_like(u), u, u * u, u**3, u**4,
+        np.ones_like(u), u, u * u, u**3, u**4, u**5,
         mat, mat * u, mat * u * u, mat * u**3, mat * u**4,
-        f01, f01 * u, f01 * u * u, f01 * mat,
+        mat * mat, mat * mat * u, mat * mat * u * u,
+        f01, f01 * u, f01 * u * u, f01 * mat, f01 * mat * u, f01 * f01,
     ]
     return np.stack(cols, axis=1)
 
 
 def make_example(rng):
-    """One random impact: returns inputs dict and unscaled target."""
+    """One random impact: returns inputs dict and unscaled target.
+
+    The target is a small physical model rather than tuned constants:
+    a contact impulse excites each mode with amplitude ~ r^-p (stiffer,
+    metal-like materials flatten the spectrum), each mode rings down at
+    a material- and frequency-dependent rate in absolute seconds
+    (constant-Q style: higher partials and higher pitch decay faster),
+    and the contact crunch is a noise burst whose length and brightness
+    follow the same stiffness axis.
+    """
     strength = rng.uniform(0.3, 1.0)
     freq = rng.uniform(100.0, 1200.0)
     mat = rng.uniform(0.0, 1.0)
     dur = rng.uniform(0.25, 0.9)
+    f01 = freq / 1000.0
     n = int(dur * FS)
     t = np.arange(n, dtype=np.float64) / FS
     u = t / dur
 
-    # Target: modal partials with per-material decay, plus a noise burst.
     y = np.zeros(n)
+    # Excitation rolloff exponent: wood (mat=0) is steep, metal flat.
+    p = 1.3 - 0.9 * mat
     for i, r in enumerate(MODAL):
-        d = (2.0 + 2.5 * mat) * (1.0 + 0.9 * i * (0.4 + 0.6 * mat))
+        # Modal decay rate in 1/s: material loss plus damping that grows
+        # with modal ratio and base frequency.
+        rate = (1.2 + 2.8 * mat) * (1.0 + 0.30 * (r - 1.0)) * (0.65 + 0.70 * f01)
         phi = PART_PHI[i]
-        y += PART_AMP[i] * np.exp(-d * u) * np.cos(2.0 * np.pi * freq * r * t + phi)
-    y *= np.exp(-3.0 * u)
+        y += (r ** (-p)) * np.exp(-rate * t) * np.cos(2.0 * np.pi * freq * r * t + phi)
+    y *= 1.4
     # The noise input IS the noise source: the target shapes the same
-    # sequence the network sees.
+    # sequence the network sees. Stiff contacts are short and bright.
     nz = rng.uniform(-1.0, 1.0, n)
-    y += (0.10 + 0.60 * mat) * nz * np.exp(-9.0 * u)
+    crunch = (0.12 + 0.55 * mat) * (0.5 + 0.8 * f01) * nz * np.exp(-(6.0 + 12.0 * mat) * t)
+    y += crunch
 
     # Unscaled target: the voice multiplies the model output by amp
     # (= 0.9 * strength), which restores the strength scaling exactly.
