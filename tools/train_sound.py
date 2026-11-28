@@ -36,7 +36,10 @@ FOOT_MODAL = np.array([1.0, 1.98, 3.36, 5.07])
 # per-example phase randomness averages them to zero.
 PART_PHI = np.array([0.0, 0.9, 1.7, 2.6])
 PSI = 20            # envelope basis size — must match sound.goose
-EXAMPLES = 512
+EXAMPLES = 2048
+# Footsteps get a bigger dataset: gait has more per-step variety (surface,
+# heel/toe balance, scuff length, drag) than a single impact does.
+FOOT_EXAMPLES = 4096
 RIDGE = 1e-4
 SEED = 20240607
 # Coefficients per model: NMODAL sine/cosine envelopes + noise + const.
@@ -67,28 +70,34 @@ def make_example(rng):
     follow the same stiffness axis.
     """
     strength = rng.uniform(0.3, 1.0)
-    freq = rng.uniform(100.0, 1200.0)
+    freq = rng.uniform(80.0, 1400.0)
     mat = rng.uniform(0.0, 1.0)
-    dur = rng.uniform(0.25, 0.9)
+    dur = rng.uniform(0.2, 1.0)
     f01 = freq / 1000.0
+    # Per-example physical spread: the dataset covers a distribution of
+    # objects, not one recipe — the regression learns the conditional
+    # mean envelope across all of them.
+    decay_scale = rng.uniform(0.7, 1.4)
+    rolloff_j = rng.uniform(0.85, 1.2)
+    noise_amt = rng.uniform(0.7, 1.3)
     n = int(dur * FS)
     t = np.arange(n, dtype=np.float64) / FS
     u = t / dur
 
     y = np.zeros(n)
     # Excitation rolloff exponent: wood (mat=0) is steep, metal flat.
-    p = 1.3 - 0.9 * mat
+    p = (1.3 - 0.9 * mat) * rolloff_j
     for i, r in enumerate(MODAL):
         # Modal decay rate in 1/s: material loss plus damping that grows
         # with modal ratio and base frequency.
-        rate = (1.2 + 2.8 * mat) * (1.0 + 0.30 * (r - 1.0)) * (0.65 + 0.70 * f01)
+        rate = decay_scale * (1.2 + 2.8 * mat) * (1.0 + 0.30 * (r - 1.0)) * (0.65 + 0.70 * f01)
         phi = PART_PHI[i]
         y += (r ** (-p)) * np.exp(-rate * t) * np.cos(2.0 * np.pi * freq * r * t + phi)
     y *= 1.4
     # The noise input IS the noise source: the target shapes the same
     # sequence the network sees. Stiff contacts are short and bright.
     nz = rng.uniform(-1.0, 1.0, n)
-    crunch = (0.12 + 0.55 * mat) * (0.5 + 0.8 * f01) * nz * np.exp(-(6.0 + 12.0 * mat) * t)
+    crunch = noise_amt * (0.12 + 0.55 * mat) * (0.5 + 0.8 * f01) * nz * np.exp(-(6.0 + 12.0 * mat) * t)
     y += crunch
 
     # Unscaled target: the voice multiplies the model output by amp
@@ -116,26 +125,39 @@ def make_footstep_example(rng):
     plus the banded sole scuff, which is duller and longer on soft
     surfaces. `mat` is the surface parameter: 0 carpet, 1 tile.
     """
-    freq = rng.uniform(50.0, 240.0)
+    freq = rng.uniform(45.0, 280.0)
     mat = rng.uniform(0.0, 1.0)
-    dur = rng.uniform(0.15, 0.35)
+    dur = rng.uniform(0.12, 0.4)
     f01 = freq / 1000.0
+    decay_scale = rng.uniform(0.75, 1.35)
+    rolloff_j = rng.uniform(0.85, 1.2)
+    noise_amt = rng.uniform(0.75, 1.3)
+    # Gait variety the scalar inputs can't name directly: heel-heavy vs
+    # toe-heavy steps tilt the modal spectrum, and some steps drag a
+    # longer scuff tail.
+    toe_j = rng.uniform(-0.25, 0.45)
+    drag = rng.uniform(0.0, 1.0)
+    scuff_j = rng.uniform(0.7, 1.4)
     n = int(dur * FS)
     t = np.arange(n, dtype=np.float64) / FS
     u = t / dur
 
     y = np.zeros(n)
     # Excitation rolloff: soft surfaces kill the upper partials.
-    p = 1.2 - 0.8 * mat
+    p = (1.2 - 0.8 * mat) * rolloff_j
     for i, r in enumerate(FOOT_MODAL):
-        rate = (9.0 + 13.0 * mat) * (1.0 + 0.30 * (r - 1.0)) * (0.7 + 2.4 * f01)
+        rate = decay_scale * (9.0 + 13.0 * mat) * (1.0 + 0.30 * (r - 1.0)) * (0.7 + 2.4 * f01)
         phi = PART_PHI[i]
-        y += (r ** (-p)) * np.exp(-rate * t) * np.cos(2.0 * np.pi * freq * r * t + phi)
+        tilt = 1.0 + toe_j * (r - 1.0)
+        y += tilt * (r ** (-p)) * np.exp(-rate * t) * np.cos(2.0 * np.pi * freq * r * t + phi)
     y *= 1.3
     # Sole scuff: same white-noise input the network sees, shaped by a
-    # learned envelope — longer and duller when mat is low.
+    # learned envelope — longer and duller when mat is low. `drag` adds a
+    # second, slower scuff component for shuffling steps.
     nz = rng.uniform(-1.0, 1.0, n)
-    y += (0.10 + 0.40 * mat) * (0.5 + 2.0 * f01) * nz * np.exp(-(4.0 + 9.0 * mat) * t)
+    scuff = (0.10 + 0.40 * mat) * (0.5 + 2.0 * f01) * noise_amt * nz
+    y += scuff * (np.exp(-scuff_j * (4.0 + 9.0 * mat) * t) +
+                  drag * 0.6 * np.exp(-scuff_j * 1.8 * t))
 
     parts = np.empty((n, NMODAL, 2))
     for i, r in enumerate(FOOT_MODAL):
@@ -180,19 +202,19 @@ def predict(coef, inp):
     return y
 
 
-def fit(make_example, label):
+def fit(make_example, label, examples=EXAMPLES):
     """Ridge-fit one model; returns coefficients and prints fresh MSE."""
     rng = np.random.default_rng(SEED)
     ncoef = MODEL_STRIDE
     G = np.zeros((ncoef, ncoef), dtype=np.float64)
     c = np.zeros(ncoef, dtype=np.float64)
-    for k in range(EXAMPLES):
+    for k in range(examples):
         inp, y = make_example(rng)
         D = design(inp).astype(np.float64)
         G += D.T @ D
         c += D.T @ y.astype(np.float64)
-        if (k + 1) % 128 == 0:
-            print(f"{label}: examples {k + 1}/{EXAMPLES}", flush=True)
+        if (k + 1) % 512 == 0:
+            print(f"{label}: examples {k + 1}/{examples}", flush=True)
 
     lam = RIDGE * np.trace(G) / ncoef
     coef = np.linalg.solve(G + lam * np.eye(ncoef), c)
@@ -213,7 +235,7 @@ def fit(make_example, label):
 
 def main():
     coef_impact = fit(make_example, "impact")
-    coef_step = fit(make_footstep_example, "footstep")
+    coef_step = fit(make_footstep_example, "footstep", FOOT_EXAMPLES)
     write_goose(coef_impact, coef_step)
     print("wrote src/g3/sound_neural.goose")
 

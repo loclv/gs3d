@@ -56,7 +56,11 @@ and (unexported) could feed wasm later.
   footstep preset layers a short heel-strike noise click the model
   deliberately leaves out. `surface` 0 = carpet, 1 = hard tile.
   Coefficients are generated into `src/g3/sound_neural.goose` by
-  `tools/train_sound.py` (needs numpy; venv at /tmp/sndml). Partial
+  `tools/train_sound.py` (needs numpy; venv at /tmp/sndml): 2048
+  randomized impact examples and 4096 footstep examples, each with
+  per-example jitter on decay rate, spectral rolloff, noise amount and
+  (footsteps) heel/toe tilt and scuff drag, so the regression learns
+  the conditional-mean envelope across a distribution of objects. Partial
   phases in the training target are FIXED constants — random phases are
   unlearnable because the model's quadrature coefficients can't see
   them. `sound.goose` must `import g3.sound_neural`; const float
