@@ -302,16 +302,19 @@ fn main() {
     g3::sound_set_listener(float3 { -3.0, 0.5, -3.0 }, float3 { 0.0, 0.0, 1.0 });
     g3::sound_clear();
     var emitted: i64 = 0;
+    var n_emitted: i64 = 0;
     var landed = false;
     for step in 240 {
         g3::physics_step(1.0 / 60.0);
         emitted += g3::sound_contacts(1.0, 0.5);
+        n_emitted += g3::sound_contacts_neural(1.0, 0.5);
         if g3::physics_contact_count() > 0 { landed = true; }
         g3::sound_render(1.0 / 60.0);
         if landed && g3::node(ball_node).pos.y < 1.0 { break; }
     }
     testing::check(landed, "sphere lands on the floor");
     testing::check(emitted >= 1, "impact contact emits a sound event");
+    testing::check(n_emitted >= 1, "neural contacts emit a learned impact");
     testing::check(g3::sound_len() > 0 && peak(g3::sound_pcm()) > 0.0,
                    "physics-driven render produced audible PCM");
     var el2: f32 = 0.0;
@@ -325,11 +328,14 @@ fn main() {
     g3::sound_clear_listener();
     // A settled scene must not keep firing: drain contacts while resting.
     var rest_hits: i64 = 0;
+    var n_rest: i64 = 0;
     for step in 60 {
         g3::physics_step(1.0 / 60.0);
         rest_hits += g3::sound_contacts(1.0, 0.5);
+        n_rest += g3::sound_contacts_neural(1.0, 0.5);
     }
     testing::check(rest_hits == 0, "resting contacts stay silent");
+    testing::check(n_rest == 0, "resting contacts stay silent for neural too");
 
     if !testing::finish() { exit(1); }
 }

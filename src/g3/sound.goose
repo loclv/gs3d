@@ -161,7 +161,7 @@ var g_rev_filt: f32[SOUND_REVERB_LINES];
 
 // Last step each contact pair emitted a sound, for the cooldown in
 // sound_contacts. `step` is physics_stats().steps.
-struct SoundContactMark { pkey: i64, step: i64 }
+struct SoundContactMark { pkey: i64, step: i64, neural: bool }
 var g_sound_marks: SoundContactMark[>..];
 
 // Steps between repeat sounds for one contact pair — about 0.2 s at 60 Hz.
@@ -776,12 +776,46 @@ fn sound_render(dt: f64) {
 // physics_step; events land on the next sound_render either way. Returns
 // the number of events emitted.
 fn sound_contacts(scale: f32 = 1.0, min_speed: f32 = 0.5) -> i64 {
+    return sound_contacts_scan(scale, min_speed, false);
+}
+
+// The learned-voice counterpart of sound_contacts: same contact scan,
+// cooldowns and listener panning/attenuation, but each impact is
+// synthesized by SOUND_KIND_NEURAL. The `material` argument (0 dull ..
+// 1 bright) comes from the impacting body's effective density —
+// mass / collider volume — mapped log-scale so foam..metal spans the
+// model's range; bodies without a usable density get 0.5. Density is a
+// real physics feature, so heavier-than-air objects automatically
+// knock brighter. Returns the number of events emitted.
+fn sound_contacts_neural(scale: f32 = 1.0, min_speed: f32 = 0.5) -> i64 {
+    return sound_contacts_scan(scale, min_speed, true);
+}
+
+// Effective density (mass per collider volume) of a body, or -1 when
+// the body is missing, static or has no volume — the caller falls back
+// to a neutral material then.
+fn sound_body_density(id: i64) -> f32 {
+    if !physics_body_valid(id) { return -1.0; }
+    let b = physics_body(id);
+    if b.mass <= 0.0 || b.volume <= 0.0 { return -1.0; }
+    return b.mass / b.volume;
+}
+
+// Density -> material for the learned voice: log10 map, 0.05 -> 0
+// (foam/cork) and 50 -> 1 (lead/metal); anything outside clamps.
+fn sound_material_from_density(d: f32) -> f32 {
+    if d <= 0.0 { return 0.5; }
+    return clamp((log10(d) + 1.3) / 3.0, 0.0, 1.0);
+}
+
+fn sound_contacts_scan(scale: f32, min_speed: f32, neural: bool) -> i64 {
     var hits: i64 = 0;
     let step = physics_stats().steps;
     // Drop marks that have aged out of the cooldown window.
     var w: i64 = 0;
     for i in 0..g_sound_marks.len {
-        if step - g_sound_marks[i].step < SOUND_CONTACT_COOLDOWN {
+        if g_sound_marks[i].neural == neural &&
+           step - g_sound_marks[i].step < SOUND_CONTACT_COOLDOWN {
             if w != i { g_sound_marks[w] = g_sound_marks[i]; }
             w += 1;
         }
@@ -793,15 +827,18 @@ fn sound_contacts(scale: f32 = 1.0, min_speed: f32 = 0.5) -> i64 {
         if c.impact > min_speed {
             var marked = false;
             for m in 0..g_sound_marks.len {
-                if g_sound_marks[m].pkey == c.pkey { marked = true; break; }
+                if g_sound_marks[m].pkey == c.pkey &&
+                   g_sound_marks[m].neural == neural { marked = true; break; }
             }
             if !marked {
                 let ma = if physics_body_valid(c.a) { physics_body(c.a).mass } else { 0.0 };
                 let mb = if physics_body_valid(c.b) { physics_body(c.b).mass } else { 0.0 };
                 var m: f32 = 0.0;
-                if ma > 0.0 && mb > 0.0 { m = min(ma, mb); }
-                else if ma > 0.0 { m = ma; }
-                else if mb > 0.0 { m = mb; }
+                var light: i64 = -1;
+                if ma > 0.0 && mb > 0.0 {
+                    if ma <= mb { m = ma; light = c.a; } else { m = mb; light = c.b; }
+                } else if ma > 0.0 { m = ma; light = c.a; }
+                else if mb > 0.0 { m = mb; light = c.b; }
                 var pitch: f32 = 1.0;
                 if m > 0.0 { pitch = 1.0 / sqrt(m); }
                 pitch = clamp(pitch, 0.4, 2.5);
@@ -820,9 +857,19 @@ fn sound_contacts(scale: f32 = 1.0, min_speed: f32 = 0.5) -> i64 {
                     att = clamp(1.0 - d / SOUND_LISTENER_RANGE,
                                 SOUND_LISTENER_MIN_GAIN, 1.0);
                 }
-                if sound_impact(c.impact * scale * att, pitch, pan) {
+                let strength = c.impact * scale * att;
+                var emitted = false;
+                if neural {
+                    emitted = sound_neural_impact(strength, pitch,
+                                                  sound_material_from_density(
+                                                      sound_body_density(light)),
+                                                  pan);
+                } else {
+                    emitted = sound_impact(strength, pitch, pan);
+                }
+                if emitted {
                     hits += 1;
-                    g_sound_marks.push(SoundContactMark { pkey: c.pkey, step: step });
+                    g_sound_marks.push(SoundContactMark { pkey: c.pkey, step: step, neural: neural });
                 }
             }
         }

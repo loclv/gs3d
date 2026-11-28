@@ -114,7 +114,9 @@ and the [Three.js roadmap](threejs-roadmap.md).
   a small regression model (`tools/train_sound.py` fits modal-impact
   envelopes offline; coefficients live in `sound_neural.goose`) that
   synthesizes struck-object audio from strength, pitch and a
-  0..1 material parameter — voices can be scheduled ahead
+  0..1 material parameter, and `sound_contacts_neural` drives it
+  straight from physics contacts with material inferred from body
+  density — voices can be scheduled ahead
   with a start delay, a full voice table steals the quietest voice, and
   the master bus soft-clips (rational saturation under ±1) instead of
   hard-clamping. Events export

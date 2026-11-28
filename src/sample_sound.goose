@@ -94,6 +94,8 @@ fn main() {
     render_secs(1.0);  // let the reverb tail ring into the impacts
 
     // --- 4. Physics: spheres dropped at staggered heights ---------------
+    // sound_contacts_neural: the learned voice, material derived from
+    // each sphere's density (mass / collider volume).
     g3::physics_clear();
     let mesh = g3::mesh_cube(0.5);
     let floor_node = g3::node_add(mesh);
@@ -109,7 +111,7 @@ fn main() {
     var step: i64 = 0;
     while step < 600 {  // ten seconds: impacts, then settling silence
         g3::physics_step(DEMO_DT);
-        g3::sound_contacts(1.0, 0.4);
+        g3::sound_contacts_neural(1.0, 0.4);
         g3::sound_render(DEMO_DT);
         step += 1;
     }

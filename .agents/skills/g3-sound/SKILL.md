@@ -110,6 +110,14 @@ write. `sound_normalize` rescales stored samples and can still exceed
 
 `sound_contacts(scale = 1.0, min_speed = 0.5)` after `physics_step` scans
 the step's `BodyContact` records and emits an impact per qualifying pair.
+`sound_contacts_neural(scale, min_speed)` is the same scan (shared
+`sound_contacts_scan`, separate cooldown marks via `SoundContactMark.
+neural`) but emits `sound_neural_impact` voices: pitch still follows the
+lighter body's mass, and `material` comes from `sound_body_density` —
+mass / collider `volume` of that body, log10-mapped by
+`sound_material_from_density` (0.05 → 0, 50 → 1, missing/zero density →
+0.5). Density is a genuine physics feature, so denser objects knock
+brighter automatically.
 Strength is the contact's `impact` field (approach speed in m/s recorded
 pre-solve — see `g3-physics`); pitch is `1/sqrt(lighter mass)` clamped
 0.4..2.5; pan and distance attenuation come from the listener when set.
@@ -142,14 +150,15 @@ events emitted.
 
 - `goose check src/test_sound.goose` — typechecks the module graph.
 - `G3_NATIVE_CC=/usr/bin/cc goose build --cc tools/native_cc.sh -o
-  build/test_sound src/test_sound.goose && ./build/test_sound` — 61
+  build/test_sound src/test_sound.goose && ./build/test_sound` — 63
   checks: envelopes, bounds, voice-steal cap, WAV header/size (mono +
   stereo), pending/commit, hard-pan channel energy, master
   volume/normalize, echo + reverb tail repeats, scheduling delay,
   presets, soft-clip saturation, math waveforms (incl. Fourier-vs-sine
   harmonic difference), neural impact spawn/render/bounds and
   material-dependent timbre, listener pan + attenuation on a real
-  dropped-sphere impact, and silence at rest.
+  dropped-sphere impact, neural contacts emitting learned impacts and
+  staying silent at rest.
 - `./build_native.sh --test` runs it with the rest of the suite.
 - Listen by ear: `goose build --cc tools/native_cc.sh -o build/sample_sound
   src/sample_sound.goose && ./build/sample_sound [out.wav]` — a ~32 s

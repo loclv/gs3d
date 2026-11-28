@@ -129,6 +129,9 @@ What the API gives you:
   call `sound_render(dt)` to append samples. `sound_contacts(scale,
   min_speed)` after `physics_step` turns contact approach speeds into
   mass-pitched impacts — resting contacts stay silent — and
+  `sound_contacts_neural(scale, min_speed)` is the same scan driving the
+  learned voice instead, with `material` derived from the lighter
+  body's effective density (mass / collider volume, log-mapped) — and
   `sound_set_listener(pos, right)` makes each impact pan toward where it
   happened and fade with distance (`SOUND_LISTENER_RANGE`). The master
   bus has `sound_set_volume`, `sound_normalize(target)` for the pending
