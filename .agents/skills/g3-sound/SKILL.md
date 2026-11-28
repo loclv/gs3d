@@ -138,3 +138,7 @@ events emitted.
   harmonic difference), listener pan + attenuation on a real
   dropped-sphere impact, and silence at rest.
 - `./build_native.sh --test` runs it with the rest of the suite.
+- Listen by ear: `goose build --cc tools/native_cc.sh -o build/sample_sound
+  src/sample_sound.goose && ./build/sample_sound [out.wav]` — a ~27 s
+  stereo demo (waveforms, presets, arpeggio, physics impacts through a
+  listener) written to `build/sound_demo.wav` by default.
