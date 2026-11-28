@@ -22,6 +22,10 @@
 //   kind 1  tone    — sine swept the same way; UI bleeps, beeps, hums.
 //   kind 2  noise   — white noise through a one-pole lowpass whose mix
 //                     amount is `cutoff`; impacts, surf, wind.
+//   kind 3  wave    — a math waveform (SOUND_WAVE_*): triangle, saw,
+//                     square or a band-limited Fourier square built
+//                     from odd harmonics. The MathMusic idea — the
+//                     function itself is the oscillator.
 //
 // sound_contacts() is the thin bridge to g3.physics: call it after
 // physics_step and it turns qualifying contact records into impact events.
@@ -45,6 +49,16 @@ const SOUND_MAX_VOICES = 64;
 const SOUND_KIND_THUMP = 0;
 const SOUND_KIND_TONE = 1;
 const SOUND_KIND_NOISE = 2;
+const SOUND_KIND_WAVE = 3;
+
+// Waveforms for SOUND_KIND_WAVE, the `wave` argument of sound_wave.
+// All are functions of the voice phase in cycles, band-limited where it
+// matters (the Fourier square sums the first 8 odd harmonics).
+const SOUND_WAVE_SINE = 0;
+const SOUND_WAVE_TRIANGLE = 1;
+const SOUND_WAVE_SAW = 2;
+const SOUND_WAVE_SQUARE = 3;
+const SOUND_WAVE_FOURIER = 4;
 
 struct SoundVoice {
     active: bool = false,
@@ -60,6 +74,7 @@ struct SoundVoice {
     cutoff: f32 = 0.25,     // noise lowpass mix amount, (0,1]
     pan: f32 = 0.0,         // -1 left .. +1 right; ignored in mono
     wait: f32 = 0.0,        // seconds of silence before the voice sounds
+    wave: i32 = 0,          // SOUND_WAVE_* for kind WAVE
 }
 
 var g_sound_rate: f64 = 48000.0;
@@ -388,10 +403,36 @@ fn sound_soft_clip(x: f32) -> f32 {
     return if x > 0.0 { y } else { -y };
 }
 
-// Start a voice. freq_end <= 0 holds the pitch at freq. Returns false only
-// on bad arguments — a full voice table steals the quietest voice.
-fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32, pan: f32, delay: f32) -> bool {
-    guard kind >= SOUND_KIND_THUMP && kind <= SOUND_KIND_NOISE else { return false; }
+// One period of a math waveform at `phase` cycles in [0,1). The Fourier
+// square is the band-limited version: odd harmonics 1,3,..15 weighted
+// 1/k, scaled by 4/π so the fundamental matches a true square's swing.
+fn sound_wave_sample(wave: i32, phase: f32) -> f32 {
+    if wave == SOUND_WAVE_TRIANGLE {
+        return 4.0 * abs(phase - 0.5) - 1.0;
+    }
+    if wave == SOUND_WAVE_SAW {
+        return 2.0 * phase - 1.0;
+    }
+    if wave == SOUND_WAVE_SQUARE {
+        return if phase < 0.5 { 1.0 } else { -1.0 };
+    }
+    if wave == SOUND_WAVE_FOURIER {
+        var s: f32 = 0.0;
+        var k: i32 = 1;
+        for n in 0..8 {
+            s += sin(phase * TAU * k) / k;
+            k += 2;
+        }
+        return s * (4.0 / PI);
+    }
+    return sin(phase * TAU);
+}
+
+// Start a voice. freq_end <= 0 holds the pitch at freq. `wave` selects
+// the SOUND_WAVE_* function for kind WAVE. Returns false only on bad
+// arguments — a full voice table steals the quietest voice.
+fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32, pan: f32, delay: f32, wave: i32 = 0) -> bool {
+    guard kind >= SOUND_KIND_THUMP && kind <= SOUND_KIND_WAVE else { return false; }
     guard dur > 0.0 && amp > 0.0 && delay >= 0.0 else { return false; }
     var fq = freq;
     var fe = freq_end;
@@ -409,7 +450,7 @@ fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: 
         active: true, kind: kind, freq: fq, freq_end: fe,
         amp: clamp(amp, 0.0, 1.0), dur: dur, age: 0.0, phase: 0.0,
         seed: g_sound_seed | 1, lpf: 0.0, cutoff: cutoff,
-        pan: clamp(pan, -1.0, 1.0), wait: delay,
+        pan: clamp(pan, -1.0, 1.0), wait: delay, wave: wave,
     };
     return true;
 }
@@ -451,6 +492,14 @@ fn sound_tone(freq: f32, dur: f32, amp: f32, freq_end: f32 = 0.0, pan: f32 = 0.0
 // near 1 is bright, near 0 is a low rumble.
 fn sound_noise(dur: f32, amp: f32, cutoff: f32 = 0.3, pan: f32 = 0.0) -> bool {
     return sound_spawn(SOUND_KIND_NOISE, 0.0, 0.0, dur, amp, cutoff, pan, 0.0);
+}
+
+// A math-waveform voice: `wave` is a SOUND_WAVE_* id — the waveform
+// function of the phase is the oscillator, in the spirit of evaluating
+// f(t) directly. freq_end glides pitch like sound_tone.
+fn sound_wave(freq: f32, dur: f32, amp: f32, wave: i32, freq_end: f32 = 0.0, pan: f32 = 0.0) -> bool {
+    guard wave >= SOUND_WAVE_SINE && wave <= SOUND_WAVE_FOURIER else { return false; }
+    return sound_spawn(SOUND_KIND_WAVE, freq, freq_end, dur, amp, 0.0, pan, 0.0, wave);
 }
 
 // A footstep: a short banded noise scuff plus a soft pitch-jittered thump.
@@ -504,6 +553,22 @@ fn sound_coin(strength: f32 = 0.6, pan: f32 = 0.0) -> bool {
     return ok;
 }
 
+// A struck bell: inharmonic sine partials at ~1, 2.76, 5.4 and 8.9 times
+// the base — the additive recipe for metal — each shorter and quieter
+// than the last so the higher partials die first.
+fn sound_bell(strength: f32 = 0.6, pan: f32 = 0.0) -> bool {
+    let s = clamp(strength, 0.0, 1.0);
+    guard s > 0.001 else { return false; }
+    g_sound_seed = g_sound_seed * 1664525 + 1013904223;
+    let j = 0.95 + ((g_sound_seed >> 8) as f32) / 8388608.0 * 0.1;
+    let f = 440.0 * j;
+    var ok = sound_play(SOUND_KIND_TONE, f, 0.0, 0.9, 0.5 * s, 0.0, pan, 0.0);
+    ok = sound_play(SOUND_KIND_TONE, f * 2.76, 0.0, 0.5, 0.28 * s, 0.0, pan, 0.0) || ok;
+    ok = sound_play(SOUND_KIND_TONE, f * 5.40, 0.0, 0.3, 0.16 * s, 0.0, pan, 0.0) || ok;
+    ok = sound_play(SOUND_KIND_TONE, f * 8.93, 0.0, 0.18, 0.09 * s, 0.0, pan, 0.0) || ok;
+    return ok;
+}
+
 // Mix every live voice for `dt` seconds and append the result to the PCM
 // buffer — one sample per channel per frame (mono, or interleaved L/R when
 // sound_init selected two channels). Call once per frame after spawning
@@ -544,8 +609,12 @@ fn sound_render(dt: f64) {
                         if g_sound_voices[v].phase >= 1.0 { g_sound_voices[v].phase -= 1.0; }
                         let attack = if g_sound_voices[v].kind == SOUND_KIND_THUMP { 0.003 } else { 0.005 };
                         let decay = if g_sound_voices[v].kind == SOUND_KIND_THUMP { 7.0 } else { 3.0 };
-                        sample = sin(g_sound_voices[v].phase * TAU) *
-                            sound_envelope(age, dur, attack, decay);
+                        let osc = if g_sound_voices[v].kind == SOUND_KIND_WAVE {
+                            sound_wave_sample(g_sound_voices[v].wave, g_sound_voices[v].phase)
+                        } else {
+                            sin(g_sound_voices[v].phase * TAU)
+                        };
+                        sample = osc * sound_envelope(age, dur, attack, decay);
                     }
                     let a = sample * g_sound_voices[v].amp;
                     if stereo {

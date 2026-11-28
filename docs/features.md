@@ -106,8 +106,11 @@ and the [Three.js roadmap](threejs-roadmap.md).
   and distance attenuation, per-pair cooldown, silent at rest), a
   master volume/normalize stage, a feedback-delay echo and a
   Freeverb-style reverb (parallel damped combs + allpass diffusion on
-  the mono sum). `sound_explosion`/`sound_footstep`/`sound_laser`/
-  `sound_coin` are built-in SFX presets, voices can be scheduled ahead
+  the mono sum). `sound_wave` adds math-waveform voices — triangle,
+  saw, square and a band-limited Fourier square summed from odd
+  harmonics — and `sound_explosion`/`sound_footstep`/`sound_laser`/
+  `sound_coin`/`sound_bell` are built-in SFX presets (the bell stacks
+  inharmonic sine partials), voices can be scheduled ahead
   with a start delay, a full voice table steals the quietest voice, and
   the master bus soft-clips (rational saturation under ±1) instead of
   hard-clamping. Events export

@@ -118,8 +118,11 @@ What the API gives you:
   `pan` -1..+1; `sound_play` also takes a `delay` seconds head start).
   Per frame spawn events (`sound_impact(strength, pitch,
   pan)`, `sound_tone`, `sound_noise`, the generic `sound_play`, or the
-  `sound_explosion`/`sound_footstep`/`sound_laser`/`sound_coin`
-  presets) and
+  `sound_explosion`/`sound_footstep`/`sound_laser`/`sound_coin`/
+  `sound_bell` presets, and `sound_wave(freq, dur, amp, wave)` for the
+  math waveforms — `SOUND_WAVE_SINE`/`TRIANGLE`/`SAW`/`SQUARE`/`FOURIER`,
+  the last a band-limited square built from the first 8 odd harmonics)
+  and
   call `sound_render(dt)` to append samples. `sound_contacts(scale,
   min_speed)` after `physics_step` turns contact approach speeds into
   mass-pitched impacts — resting contacts stay silent — and

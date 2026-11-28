@@ -221,6 +221,43 @@ fn main() {
                    "soft clip saturates smoothly under 1.0");
     g3::sound_clear();
 
+    // --- math waveforms -----------------------------------------------------
+    g3::sound_clear();
+    var waves_ok = true;
+    for w in 0..5 {
+        if !g3::sound_wave(220.0, 0.02, 0.6, w as i32) { waves_ok = false; }
+    }
+    testing::check(waves_ok && !g3::sound_wave(220.0, 0.02, 0.6, 9) &&
+                   !g3::sound_wave(220.0, 0.02, 0.6, -1),
+                   "all five waveforms spawn, bad ids reject");
+    g3::sound_render(0.02);
+    testing::check(g3::sound_pending_peak() > 0.1, "waveforms render audibly");
+
+    // Fourier square should differ from a plain sine at the same pitch —
+    // it carries odd harmonics. Render each alone and compare a window.
+    g3::sound_clear();
+    g3::sound_wave(220.0, 0.02, 0.8, g3::SOUND_WAVE_SINE);
+    g3::sound_render(0.02);
+    var sine_pcm: f32[>..] = [];
+    for s in g3::sound_pcm() { sine_pcm.push(s); }
+    g3::sound_clear();
+    g3::sound_wave(220.0, 0.02, 0.8, g3::SOUND_WAVE_FOURIER);
+    g3::sound_render(0.02);
+    var four_pcm: f32[>..] = [];
+    for s in g3::sound_pcm() { four_pcm.push(s); }
+    var diff: f32 = 0.0;
+    for i in 40..sine_pcm.len {
+        diff += abs(sine_pcm[i] - four_pcm[i]);
+    }
+    testing::check(diff > 1.0, "fourier square differs harmonically from sine");
+
+    // --- bell preset ---------------------------------------------------------
+    g3::sound_clear();
+    testing::check(g3::sound_bell(0.7, 0.0) && !g3::sound_bell(0.0),
+                   "bell preset spawns and rejects silence");
+    g3::sound_render(0.5);
+    testing::check(g3::sound_pending_peak() > 0.1, "bell rings audibly");
+
     // --- physics bridge --------------------------------------------------
     // Static floor box, dynamic sphere dropped onto it. The first contact
     // step has real closing speed; once the sphere rests, contacts stay

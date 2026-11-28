@@ -17,11 +17,16 @@ and (unexported) could feed wasm later.
   default 48000/1), then per frame: spawn events, `sound_render(dt)`
   appends `round(dt * rate)` frames — 1 sample per channel — to a
   grow-only buffer. Re-init resets buffer, voices and the consumed mark.
-- Three voice kinds behind one attack+exponential-decay envelope:
+- Four voice kinds behind one attack+exponential-decay envelope:
   `SOUND_KIND_THUMP` (pitch-swept sine, the collision body),
   `SOUND_KIND_TONE` (sine, optionally gliding to `freq_end`),
   `SOUND_KIND_NOISE` (white noise through a one-pole lowpass, `cutoff`
-  0..1 mix amount). `SOUND_MAX_VOICES = 64`; a full table steals the
+  0..1 mix amount), `SOUND_KIND_WAVE` (a math waveform — the phase
+  function itself is the oscillator, `sound_wave_sample`):
+  `SOUND_WAVE_SINE`/`TRIANGLE`/`SAW`/`SQUARE`/`FOURIER`, the last a
+  band-limited square summed from the first 8 odd harmonics scaled 4/π.
+  Spawn it with `sound_wave(freq, dur, amp, wave, freq_end, pan)`.
+  `SOUND_MAX_VOICES = 64`; a full table steals the
   quietest voice (scheduled `wait` voices score near zero) rather than
   dropping the event — `sound_active_voices()` reports the live count.
 - Every event takes `pan` (-1 left .. +1 right, linear law, ignored in
@@ -31,9 +36,11 @@ and (unexported) could feed wasm later.
   jitter), `sound_tone`, `sound_noise`, generic `sound_play`.
   `sound_explosion(strength, pan)` (low noise burst + thump + delayed
   crackle), `sound_footstep(strength, pan)` (noise scuff + jittered
-  thump), `sound_laser(strength, pan)` (descending zap + noise burst)
-  and `sound_coin(strength, pan)` (two-note chime using the scheduling
-  delay) are one-call presets — all return false on strength <= 0.
+  thump), `sound_laser(strength, pan)` (descending zap + noise burst),
+  `sound_coin(strength, pan)` (two-note chime using the scheduling
+  delay) and `sound_bell(strength, pan)` (four inharmonic sine
+  partials at ~1/2.76/5.4/8.9× base, longest/loudest fundamental) are
+  one-call presets — all return false on strength <= 0.
 - `sound_clear()` resets buffer, voices, marks and the contact cooldown.
 
 ## Panning, listener and distance
@@ -123,10 +130,11 @@ events emitted.
 
 - `goose check src/test_sound.goose` — typechecks the module graph.
 - `G3_NATIVE_CC=/usr/bin/cc goose build --cc tools/native_cc.sh -o
-  build/test_sound src/test_sound.goose && ./build/test_sound` — 53
+  build/test_sound src/test_sound.goose && ./build/test_sound` — 58
   checks: envelopes, bounds, voice-steal cap, WAV header/size (mono +
   stereo), pending/commit, hard-pan channel energy, master
   volume/normalize, echo + reverb tail repeats, scheduling delay,
-  presets, soft-clip saturation, listener pan + attenuation on a real
+  presets, soft-clip saturation, math waveforms (incl. Fourier-vs-sine
+  harmonic difference), listener pan + attenuation on a real
   dropped-sphere impact, and silence at rest.
 - `./build_native.sh --test` runs it with the rest of the suite.
