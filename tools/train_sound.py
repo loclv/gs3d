@@ -39,7 +39,7 @@ PSI = 20            # envelope basis size — must match sound.goose
 EXAMPLES = 2048
 # Footsteps get a bigger dataset: gait has more per-step variety (surface,
 # heel/toe balance, scuff length, drag) than a single impact does.
-FOOT_EXAMPLES = 4096
+FOOT_EXAMPLES = 8192
 RIDGE = 1e-4
 SEED = 20240607
 # Coefficients per model: NMODAL sine/cosine envelopes + noise + const.
@@ -138,6 +138,9 @@ def make_footstep_example(rng):
     toe_j = rng.uniform(-0.25, 0.45)
     drag = rng.uniform(0.0, 1.0)
     scuff_j = rng.uniform(0.7, 1.4)
+    # Per-step modal amplitude jitter: real footfalls never excite the
+    # partials evenly.
+    part_jit = rng.uniform(0.75, 1.3, NMODAL)
     n = int(dur * FS)
     t = np.arange(n, dtype=np.float64) / FS
     u = t / dur
@@ -148,7 +151,7 @@ def make_footstep_example(rng):
     for i, r in enumerate(FOOT_MODAL):
         rate = decay_scale * (9.0 + 13.0 * mat) * (1.0 + 0.30 * (r - 1.0)) * (0.7 + 2.4 * f01)
         phi = PART_PHI[i]
-        tilt = 1.0 + toe_j * (r - 1.0)
+        tilt = (1.0 + toe_j * (r - 1.0)) * part_jit[i]
         y += tilt * (r ** (-p)) * np.exp(-rate * t) * np.cos(2.0 * np.pi * freq * r * t + phi)
     y *= 1.3
     # Sole scuff: same white-noise input the network sees, shaped by a
