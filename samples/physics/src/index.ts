@@ -4,7 +4,7 @@ import { buildCharacter, JOINT_NAMES } from './character';
 import { CLIPS } from './clips';
 import { sampleClip, type Clip, type ClipPose, type Vec3 } from './animation';
 import { createPhysicsSandbox, type PhysicsSandbox, type SpawnKind } from './physics';
-import { ensureAudio, isMuted, playImpact, setMuted } from './sound';
+import { ensureAudio, isMuted, playImpact, playStep, setMuted } from './sound';
 
 const root = document.querySelector<HTMLDivElement>('#root');
 if (!root) throw new Error('Missing #root app mount');
@@ -125,6 +125,7 @@ const DEG = Math.PI / 180;
 
 let clip: Clip = CLIPS[0];
 let time = 0;
+let prevAnimTime = -1;
 let playing = true;
 let speed = 1;
 let loop = true;
@@ -175,6 +176,7 @@ function selectClip(index: number, resetTime = true): void {
     button.setAttribute('aria-pressed', String(Number(button.dataset.clip) === index));
   }
   clipLabel.textContent = clip.name.toUpperCase();
+  prevAnimTime = -1;
   sceneStats.textContent = `${JOINT_NAMES.length} JOINTS · ${keyCount(clip)} KEYS · ${Math.round(triangleCount)} TRIANGLES`;
 }
 
@@ -218,6 +220,37 @@ $<HTMLButtonElement>('#phys-clear').addEventListener('click', () => {
   updatePhysCount();
 });
 
+// Footstep events keyed by clip: phase is the normalized point in the clip
+// where a foot lands; pan follows the stepping foot (character faces +Z).
+const FOOTSTEP_EVENTS: Record<string, { phase: number; pan: number; gain: number; thud?: boolean }[]> = {
+  Walk: [
+    { phase: 0.45 / 1.6, pan: -0.45, gain: 1 },
+    { phase: 1.25 / 1.6, pan: 0.45, gain: 1 },
+  ],
+  Jump: [{ phase: 0.85 / 1.4, pan: 0, gain: 0.9, thud: true }],
+};
+
+function fireFootsteps(now: number): void {
+  const events = FOOTSTEP_EVENTS[clip.name];
+  if (!events || !playing || isMuted()) {
+    prevAnimTime = now;
+    return;
+  }
+  const dur = clip.duration;
+  let from = prevAnimTime < 0 ? -1 : prevAnimTime;
+  if (now < from) from = -1; // loop wrap
+  if (now - from > dur) from = now; // scrub: don't replay missed steps
+  for (const ev of events) {
+    let t = ev.phase * dur + dur * Math.ceil((from - ev.phase * dur) / dur - 1e-9);
+    while (t <= from) t += dur;
+    if (t >= 0 && t <= now) {
+      if (ev.thud) playImpact(ev.gain * 0.5, ev.pan);
+      else playStep(ev.pan, ev.gain);
+    }
+  }
+  prevAnimTime = now;
+}
+
 function updateProbe(): void {
   const name = jointSelect.value as (typeof JOINT_NAMES)[number];
   const joint = rig.joints[name];
@@ -244,6 +277,7 @@ function render(now: number): void {
   }
   pose = sampleClip(clip, time, loop);
   applyPose(pose);
+  fireFootsteps(time);
   sandbox?.step();
   updatePhysCount();
   scrub.value = String(Math.round((time / clip.duration) * 1000));

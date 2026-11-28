@@ -6,7 +6,7 @@
 let ctx: AudioContext | null = null;
 let stepBuffer: AudioBuffer | null = null;
 let noiseBuffer: AudioBuffer | null = null;
-let muted = false;
+let muted = true;
 let loading: Promise<void> | null = null;
 
 function audioContext(): AudioContext | null {
@@ -52,6 +52,20 @@ function playScuff(ac: AudioContext, out: AudioNode, gain: number, pan: number, 
   g.gain.value = gain * 0.5;
   const p = panNode(ac, pan);
   src.connect(g).connect(p).connect(out);
+  src.start();
+}
+
+// A single footstep: the downloaded recording, slight rate/pan variation.
+export function playStep(pan = 0, gain = 1): void {
+  const ac = audioContext();
+  if (!ac || muted || !stepBuffer) return;
+  const src = ac.createBufferSource();
+  src.buffer = stepBuffer;
+  src.playbackRate.value = 0.95 + Math.random() * 0.1;
+  const g = ac.createGain();
+  g.gain.value = 0.85 * gain;
+  const p = panNode(ac, pan);
+  src.connect(g).connect(p).connect(ac.destination);
   src.start();
 }
 
