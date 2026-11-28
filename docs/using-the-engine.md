@@ -124,7 +124,10 @@ What the API gives you:
   the last a band-limited square built from the first 8 odd harmonics —
   and `sound_neural_impact(strength, pitch, material, pan)`, a learned
   voice whose envelopes were fit offline by `tools/train_sound.py`
-  (modal partials + shaped noise; `material` 0 = dull, 1 = bright))
+  (modal partials + shaped noise; `material` 0 = dull, 1 = bright),
+  plus `sound_neural_footstep(strength, pitch, surface, pan)` — the
+  same learned-voice machinery on a damped thud+scuff model
+  (`surface` 0 = carpet, 1 = tile) with a layered heel click)
   and
   call `sound_render(dt)` to append samples. `sound_contacts(scale,
   min_speed)` after `physics_step` turns contact approach speeds into
@@ -158,8 +161,8 @@ What the API gives you:
   `src/sample_sound.goose` covers every voice kind, the bus effects and
   physics-driven neural impacts; `src/sample_footsteps.goose` renders a
   short alternating-steps clip to `build/footsteps.wav` for auditioning
-  the `sound_footstep` preset alone. Both take an optional output path
-  argument.
+  `sound_neural_footstep` (carpet then tile). Both take an optional
+  output path argument.
 * Meshes — `mesh_cube(half)`, `mesh_sphere(radius, rings, segments)`,
   `mesh_plane(size, tiles)`, plus `push_vertex`/`push_triangle`/`mesh_close`
   for your own geometry. Pushes stage one mesh and `mesh_close(fv, fi)` closes

@@ -65,8 +65,13 @@ const SOUND_NEURAL_PSI = 20;
 const SOUND_NEURAL_NMODAL = 4;
 
 // Modal partial ratios for SOUND_KIND_NEURAL voices — must match
-// MODAL in tools/train_sound.py (the network was trained on these).
+// MODAL / FOOT_MODAL in tools/train_sound.py (the network was trained
+// on these). Model 1 (footstep) uses the compact damped-thud set.
 const SOUND_NEURAL_MODAL = [1.0, 2.76, 5.40, 8.93];
+const SOUND_NEURAL_MODAL_STEP = [1.0, 1.98, 3.36, 5.07];
+// Coefficients per learned model inside SOUND_NEURAL_COEF:
+// NMODAL*2*PSI + 2*PSI — must match MODEL_STRIDE in the trainer.
+const SOUND_NEURAL_COEF_STRIDE = 200;
 
 // Waveforms for SOUND_KIND_WAVE, the `wave` argument of sound_wave.
 // All are functions of the voice phase in cycles, band-limited where it
@@ -93,6 +98,7 @@ struct SoundVoice {
     wait: f32 = 0.0,        // seconds of silence before the voice sounds
     wave: i32 = 0,          // SOUND_WAVE_* for kind WAVE
     mat: f32 = 0.0,         // material 0..1 for kind NEURAL (0 dull .. 1 bright)
+    model: i32 = 0,         // learned model inside SOUND_NEURAL_COEF (0 impact, 1 footstep)
     mphase: f32[4],         // modal partial phases, cycles, for kind NEURAL
 }
 
@@ -463,7 +469,7 @@ fn sound_neural_env(psi: f32[:], col: i64) -> f32 {
 // learned envelope over the psi basis, plus learned noise and constant
 // terms. `osc` holds sin/cos pairs per partial (osc[i*2]=sin, [i*2+1]=
 // cos). ~160 multiply-adds per call.
-fn sound_neural_run(u: f32, mat: f32, f01: f32, osc: f32[:], noise: f32) -> f32 {
+fn sound_neural_run(u: f32, mat: f32, f01: f32, osc: f32[:], noise: f32, base: i64) -> f32 {
     // Envelope basis — must match psi_matrix in tools/train_sound.py.
     var psi: f32[SOUND_NEURAL_PSI];
     var u4 = u * u * u * u;
@@ -488,7 +494,7 @@ fn sound_neural_run(u: f32, mat: f32, f01: f32, osc: f32[:], noise: f32) -> f32 
     psi[18] = f01 * mat * u;
     psi[19] = f01 * f01;
     var y: f32 = 0.0;
-    var col: i64 = 0;
+    var col: i64 = base;
     for i in 0..SOUND_NEURAL_NMODAL {
         for s in 0..2 {
             y += sound_neural_env(psi[..], col) * osc[i * 2 + s];
@@ -504,7 +510,7 @@ fn sound_neural_run(u: f32, mat: f32, f01: f32, osc: f32[:], noise: f32) -> f32 
 // Start a voice. freq_end <= 0 holds the pitch at freq. `wave` selects
 // the SOUND_WAVE_* function for kind WAVE. Returns false only on bad
 // arguments — a full voice table steals the quietest voice.
-fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32, pan: f32, delay: f32, wave: i32 = 0, mat: f32 = 0.0) -> bool {
+fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32, pan: f32, delay: f32, wave: i32 = 0, mat: f32 = 0.0, model: i32 = 0) -> bool {
     guard kind >= SOUND_KIND_THUMP && kind <= SOUND_KIND_NEURAL else { return false; }
     guard dur > 0.0 && amp > 0.0 && delay >= 0.0 else { return false; }
     var fq = freq;
@@ -524,7 +530,7 @@ fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: 
         amp: clamp(amp, 0.0, 1.0), dur: dur, age: 0.0, phase: 0.0,
         seed: g_sound_seed | 1, lpf: 0.0, cutoff: cutoff,
         pan: clamp(pan, -1.0, 1.0), wait: delay, wave: wave,
-        mat: clamp(mat, 0.0, 1.0), mphase: [0.0; 4],
+        mat: clamp(mat, 0.0, 1.0), model: model, mphase: [0.0; 4],
     };
     return true;
 }
@@ -662,6 +668,25 @@ fn sound_neural_impact(strength: f32, pitch: f32 = 1.0, material: f32 = 0.5, pan
                        0.35 + 0.45 * s, 0.9 * s, 0.0, pan, 0.0, 0, material);
 }
 
+// A learned footstep: the second model in SOUND_NEURAL_COEF (model 1,
+// trained by tools/train_sound.py on a damped shoe/floor thud plus a
+// shaped scuff) driven by `surface` 0..1 — 0 carpet, 1 hard tile — plus
+// a short deterministic heel-strike click the model deliberately leaves
+// out. `pitch` scales the thud fundamental (~95 Hz at 1.0).
+fn sound_neural_footstep(strength: f32 = 0.5, pitch: f32 = 1.0, surface: f32 = 0.5, pan: f32 = 0.0) -> bool {
+    let s = clamp(strength, 0.0, 1.0);
+    guard s > 0.001 else { return false; }
+    g_sound_seed = g_sound_seed * 1664525 + 1013904223;
+    let jitter = 0.94 + ((g_sound_seed >> 8) as f32) / 8388608.0 * 0.12;
+    let p = clamp(pitch * jitter, 0.4, 2.5);
+    var ok = sound_spawn(SOUND_KIND_NEURAL, 95.0 * p, 0.0,
+                         0.14 + 0.12 * s, 0.85 * s, 0.0, pan, 0.0,
+                         0, clamp(surface, 0.0, 1.0), 1);
+    // Heel strike: a ~12 ms bright click ahead of the learned thud.
+    ok = sound_noise(0.010 + 0.006 * s, 0.35 * s, 0.9, pan) || ok;
+    return ok;
+}
+
 // Mix every live voice for `dt` seconds and append the result to the PCM
 // buffer — one sample per channel per frame (mono, or interleaved L/R when
 // sound_init selected two channels). Call once per frame after spawning
@@ -707,7 +732,12 @@ fn sound_render(dt: f64) {
                             (g_sound_voices[v].freq_end - g_sound_voices[v].freq) * u;
                         var osc: f32[8];
                         for m in 0..SOUND_NEURAL_NMODAL {
-                            g_sound_voices[v].mphase[m] += f * (SOUND_NEURAL_MODAL[m] as f32) * inv_rate;
+                            let ratio = if g_sound_voices[v].model == 1 {
+                                SOUND_NEURAL_MODAL_STEP[m] as f32
+                            } else {
+                                SOUND_NEURAL_MODAL[m] as f32
+                            };
+                            g_sound_voices[v].mphase[m] += f * ratio * inv_rate;
                             // floor-wrap: a partial can advance several
                             // cycles per sample at low rates/high pitch.
                             g_sound_voices[v].mphase[m] -= floor(g_sound_voices[v].mphase[m]);
@@ -716,8 +746,13 @@ fn sound_render(dt: f64) {
                         }
                         g_sound_voices[v].seed = g_sound_voices[v].seed * 1664525 + 1013904223;
                         let nz = ((g_sound_voices[v].seed >> 8) as f32) / 8388608.0 - 1.0;
+                        let base = if g_sound_voices[v].model == 1 {
+                            SOUND_NEURAL_COEF_STRIDE
+                        } else {
+                            0
+                        };
                         sample = sound_neural_run(u, g_sound_voices[v].mat, f / 1000.0,
-                                                  osc[..], nz) *
+                                                  osc[..], nz, base) *
                                  clamp(age / 0.003, 0.0, 1.0);
                     } else {
                         let f = g_sound_voices[v].freq +

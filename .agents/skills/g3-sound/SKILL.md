@@ -43,10 +43,18 @@ and (unexported) could feed wasm later.
   partials at ~1/2.76/5.4/8.9× base, longest/loudest fundamental) are
   one-call presets — all return false on strength <= 0.
 - `sound_neural_impact(strength, pitch = 1.0, material = 0.5, pan = 0.0)`
-  — the ML voice. A factored ridge regression (classical ML, fit
-  offline) gives each of 4 modal partials its own learned envelope over
-  a 14-term polynomial basis in normalized age, material and
-  frequency, plus learned noise and constant terms — ~160 MACs/sample.
+  and `sound_neural_footstep(strength, pitch = 1.0, surface = 0.5,
+  pan = 0.0)` — the ML voices. A factored ridge regression (classical
+  ML, fit offline) gives each of 4 modal partials its own learned
+  envelope over a 20-term polynomial basis in normalized age, material
+  and frequency, plus learned noise and constant terms — ~160
+  MACs/sample. Two models share `SOUND_NEURAL_COEF`: model 0 (offset 0)
+  is the impact voice with `SOUND_NEURAL_MODAL` ratios, model 1
+  (offset `SOUND_NEURAL_COEF_STRIDE`) is the footstep thud+scuff voice
+  with `SOUND_NEURAL_MODAL_STEP` ratios; the voice's `model` field
+  selects both the coefficient offset and the partial table. The
+  footstep preset layers a short heel-strike noise click the model
+  deliberately leaves out. `surface` 0 = carpet, 1 = hard tile.
   Coefficients are generated into `src/g3/sound_neural.goose` by
   `tools/train_sound.py` (needs numpy; venv at /tmp/sndml). Partial
   phases in the training target are FIXED constants — random phases are
@@ -150,22 +158,23 @@ events emitted.
 
 - `goose check src/test_sound.goose` — typechecks the module graph.
 - `G3_NATIVE_CC=/usr/bin/cc goose build --cc tools/native_cc.sh -o
-  build/test_sound src/test_sound.goose && ./build/test_sound` — 63
+  build/test_sound src/test_sound.goose && ./build/test_sound` — 66
   checks: envelopes, bounds, voice-steal cap, WAV header/size (mono +
   stereo), pending/commit, hard-pan channel energy, master
   volume/normalize, echo + reverb tail repeats, scheduling delay,
   presets, soft-clip saturation, math waveforms (incl. Fourier-vs-sine
-  harmonic difference), neural impact spawn/render/bounds and
-  material-dependent timbre, listener pan + attenuation on a real
-  dropped-sphere impact, neural contacts emitting learned impacts and
-  staying silent at rest.
+  harmonic difference), neural impact spawn/render/bounds,
+  material-dependent timbre and neural footstep surface response,
+  listener pan + attenuation on a real dropped-sphere impact, neural
+  contacts emitting learned impacts and staying silent at rest.
 - `./build_native.sh --test` runs it with the rest of the suite.
 - Listen by ear: `goose build --cc tools/native_cc.sh -o build/sample_sound
   src/sample_sound.goose && ./build/sample_sound [out.wav]` — a ~31 s
   stereo demo (waveforms, presets, neural impacts sweeping material,
   arpeggio, physics impacts through a listener) written to
   `build/sound_demo.wav` by default; play it with `afplay` or `open`.
-  `src/sample_footsteps.goose` does the same for the `sound_footstep`
-  preset alone → `build/footsteps.wav` (~6 s of alternating L/R steps).
+  `src/sample_footsteps.goose` does the same for
+  `sound_neural_footstep` → `build/footsteps.wav` (~6 s of alternating
+  L/R steps, carpet then tile).
   On machines where the default C compiler is broken, prefix builds
   with `G3_NATIVE_CC=/usr/bin/cc`.

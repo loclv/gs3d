@@ -284,6 +284,30 @@ fn main() {
     }
     testing::check(mdiff > 1.0, "material parameter changes the neural timbre");
 
+    // --- learned neural footstep ------------------------------------------
+    g3::sound_clear();
+    testing::check(g3::sound_neural_footstep(0.7, 1.0, 0.5, 0.0) &&
+                   !g3::sound_neural_footstep(0.0),
+                   "neural footstep spawns and rejects silence");
+    g3::sound_render(0.4);
+    testing::check(g3::sound_pending_peak() > 0.05,
+                   "neural footstep renders audibly");
+    // Surface must change the sound: carpet (0) vs tile (1).
+    g3::sound_clear();
+    g3::sound_neural_footstep(0.8, 1.0, 0.0, 0.0);
+    g3::sound_render(0.25);
+    var cpcm: f32[>..] = [];
+    for s in g3::sound_pcm() { cpcm.push(s); }
+    g3::sound_clear();
+    g3::sound_neural_footstep(0.8, 1.0, 1.0, 0.0);
+    g3::sound_render(0.25);
+    var sdiff: f32 = 0.0;
+    let tpcm = g3::sound_pcm();
+    for i in 0..cpcm.len {
+        sdiff += abs(cpcm[i] - tpcm[i]);
+    }
+    testing::check(sdiff > 0.5, "surface parameter changes the neural footstep");
+
     // --- physics bridge --------------------------------------------------
     // Static floor box, dynamic sphere dropped onto it. The first contact
     // step has real closing speed; once the sphere rests, contacts stay
