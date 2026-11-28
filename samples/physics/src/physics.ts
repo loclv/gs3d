@@ -1,5 +1,5 @@
 import * as THREE from 'gs3d/three';
-import { PhysicsWorld } from 'gs3d/physics';
+import { CollisionEventQueue, PhysicsWorld } from 'gs3d/physics';
 
 export type SpawnKind = 'ball' | 'box' | 'capsule';
 
@@ -31,6 +31,12 @@ export interface PhysicsSandbox {
   clear(): void;
   readonly bodyCount: number;
   dispose(): void;
+}
+
+export interface SandboxHooks {
+  /** Fired when two bodies begin contact; strength is approach speed 0..1-ish,
+   *  point is the world-space contact position for panning. */
+  onImpact?: (strength: number, point: [number, number, number]) => void;
 }
 
 const KIND_COLOR: Record<SpawnKind, number> = {
@@ -75,8 +81,9 @@ function randomVel(): [number, number, number] {
  * must stay direct children of the scene (parent transforms are not part of
  * the solver). Call step() once per frame before renderer.render().
  */
-export function createPhysicsSandbox(scene: THREE.Scene, engine: unknown): PhysicsSandbox {
+export function createPhysicsSandbox(scene: THREE.Scene, engine: unknown, hooks: SandboxHooks = {}): PhysicsSandbox {
   const world = new PhysicsWorld(engine);
+  const events = new CollisionEventQueue();
   world.setGravity(0, -9.81, 0);
   world.setTimestep(1 / 60);
 
@@ -168,7 +175,20 @@ export function createPhysicsSandbox(scene: THREE.Scene, engine: unknown): Physi
       for (let i = pending.length - 1; i >= 0; i--) {
         if (tryCreate(pending[i])) pending.splice(i, 1);
       }
-      world.step();
+      world.step(events);
+      if (hooks.onImpact) {
+        events.drainCollisionEvents((a, b, started) => {
+          if (!started) return;
+          const va = world.linvel(a);
+          const vb = world.linvel(b);
+          const speed = Math.hypot(va[0] - vb[0], va[1] - vb[1], va[2] - vb[2]);
+          if (speed < 0.4) return;
+          const contacts = world.contacts();
+          const hit = contacts.find(c => (c.a === a && c.b === b) || (c.a === b && c.b === a));
+          const point = hit ? hit.point : [0, 0, 0];
+          hooks.onImpact?.(Math.min(1, speed / 7), [point[0], point[1], point[2]]);
+        });
+      }
       for (const d of drivers) {
         const t = world.translation(d.body);
         d.object.position.set(t[0], t[1], t[2]);

@@ -4,6 +4,7 @@ import { buildCharacter, JOINT_NAMES } from './character';
 import { CLIPS } from './clips';
 import { sampleClip, type Clip, type ClipPose, type Vec3 } from './animation';
 import { createPhysicsSandbox, type PhysicsSandbox, type SpawnKind } from './physics';
+import { ensureAudio, isMuted, playImpact, setMuted } from './sound';
 
 const root = document.querySelector<HTMLDivElement>('#root');
 if (!root) throw new Error('Missing #root app mount');
@@ -62,6 +63,7 @@ root.innerHTML = `
             <button type="button" data-spawn="box">Box</button>
             <button type="button" data-spawn="capsule">Capsule</button>
             <button type="button" id="spinner-toggle" aria-pressed="true">Spinner</button>
+            <button type="button" id="sound-toggle" aria-pressed="false">Sound</button>
             <button type="button" id="phys-clear">Clear</button>
           </div>
           <div class="sandbox-count"><span id="phys-count">0</span> bodies · click the floor to drop</div>
@@ -202,6 +204,15 @@ spinnerToggle.addEventListener('click', () => {
   spinnerToggle.setAttribute('aria-pressed', String(on));
   sandbox?.setSpinner(on);
 });
+const soundToggle = $<HTMLButtonElement>('#sound-toggle');
+soundToggle.addEventListener('click', () => {
+  ensureAudio();
+  const on = soundToggle.getAttribute('aria-pressed') !== 'true';
+  setMuted(!on);
+  soundToggle.setAttribute('aria-pressed', String(on));
+});
+// AudioContext needs a user gesture; warm it up on the first interaction.
+window.addEventListener('pointerdown', ensureAudio, { once: true });
 $<HTMLButtonElement>('#phys-clear').addEventListener('click', () => {
   sandbox?.clear();
   updatePhysCount();
@@ -294,7 +305,12 @@ selectClip(0);
 async function startRenderer(): Promise<void> {
   try {
     const engine = await renderer.init();
-    sandbox = createPhysicsSandbox(scene, engine);
+    sandbox = createPhysicsSandbox(scene, engine, {
+      onImpact: (strength, point) => {
+        if (isMuted()) return;
+        playImpact(strength, Math.max(-1, Math.min(1, point[0] / 6)));
+      },
+    });
     resizeCanvas();
     new ResizeObserver(resizeCanvas).observe(canvas);
     const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
