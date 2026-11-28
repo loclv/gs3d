@@ -13,7 +13,7 @@
 // Nothing here touches a device, a window or the platform seam, so it links
 // into headless builds unchanged.
 //
-// Three voice kinds share one envelope shape (short attack, exponential
+// Five voice kinds share one envelope shape (short attack, exponential
 // decay) and differ in what they oscillate:
 //
 //   kind 0  thump   — sine swept linearly from freq to freq_end; the
@@ -26,10 +26,12 @@
 //                     square or a band-limited Fourier square built
 //                     from odd harmonics. The MathMusic idea — the
 //                     function itself is the oscillator.
-//   kind 4  neural  — a tiny trained MLP (weights in sound_neural.goose,
-//                     trained by tools/train_sound.py) that maps impact
-//                     parameters and modal phases to samples: learned
-//                     modal-impact synthesis conditioned on physics.
+//   kind 4  neural  — a learned impact model (coefficients in
+//                     sound_neural.goose, fit offline by
+//                     tools/train_sound.py): factored ridge regression
+//                     giving each modal partial its own envelope over
+//                     age/material/frequency. Learned modal-impact
+//                     synthesis conditioned on physics.
 //
 // sound_contacts() is the thin bridge to g3.physics: call it after
 // physics_step and it turns qualifying contact records into impact events.
