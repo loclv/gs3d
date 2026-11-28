@@ -40,21 +40,25 @@ fn main() {
     if argv.len > 1 { out_path = argv[1]; }
 
     g3::sound_init(44100.0, 2);
-    g3::sound_set_volume(0.9);
-    g3::sound_set_echo(0.21, 0.3, 0.18);
-    g3::sound_set_reverb(0.3, 0.4);
+    g3::sound_set_volume(1.0);
     // Listener for the physics section: centered on the floor, +X right.
     g3::sound_set_listener(float3 { 0.0, 2.0, -8.0 }, float3 { 1.0, 0.0, 0.0 });
 
-    // --- 1. Math waveforms: each glides upward, alternating sides ------
+    // --- 1. Math waveforms, dry: the raw oscillators before any bus -----
+    // effects, so the processed half can be compared against them.
     var w: i64 = 0;
     while w < 5 {
         let pan = if w % 2 == 0 { -0.6 } else { 0.6 };
-        g3::sound_wave(160.0 + w * 30.0, 0.8, 0.45, w as i32,
+        g3::sound_wave(160.0 + w * 30.0, 0.8, 0.7, w as i32,
                        660.0 + w * 80.0, pan);
         render_secs(0.95);
         w += 1;
     }
+
+    // Everything after this runs through echo + reverb at unity-ish gain.
+    g3::sound_set_echo(0.21, 0.3, 0.18);
+    g3::sound_set_reverb(0.3, 0.4);
+    g3::sound_set_volume(0.9);
 
     // --- 2. Presets -----------------------------------------------------
     g3::sound_footstep(0.7, -0.6); render_secs(0.5);
