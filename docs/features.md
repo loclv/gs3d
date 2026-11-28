@@ -119,7 +119,12 @@ and the [Three.js roadmap](threejs-roadmap.md).
   density — voices can be scheduled ahead
   with a start delay, a full voice table steals the quietest voice, and
   the master bus soft-clips (rational saturation under ±1) instead of
-  hard-clamping. Events export
+  hard-clamping. External audio registers as samples —
+  `sound_sample_register(pcm, rate)` for in-memory PCM or
+  `sound_load_wav(path)` (16-bit PCM WAV, stereo downmixed) — and plays
+  back through `sound_sample(id, gain, pan, delay, speed)` voices, so
+  recorded or downloaded footsteps and impacts can be triggered by the
+  same physics events as the synth voices. Events export
   16-bit WAV via
   `g3.sound_wav`, and a pending/commit view streams the buffer out in
   chunks.

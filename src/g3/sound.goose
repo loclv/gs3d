@@ -32,6 +32,9 @@
 //                     giving each modal partial its own envelope over
 //                     age/material/frequency. Learned modal-impact
 //                     synthesis conditioned on physics.
+//   kind 5  sample  — a registered external PCM buffer (sound_sample_register
+//                     / sound_load_wav) played once with gain, pan, delay
+//                     and speed — recorded footsteps, downloaded SFX.
 //
 // sound_contacts() is the thin bridge to g3.physics: call it after
 // physics_step and it turns qualifying contact records into impact events.
@@ -58,6 +61,7 @@ const SOUND_KIND_TONE = 1;
 const SOUND_KIND_NOISE = 2;
 const SOUND_KIND_WAVE = 3;
 const SOUND_KIND_NEURAL = 4;
+const SOUND_KIND_SAMPLE = 5;
 
 // Learned impact model dimensions — must match PSI / NMODAL in
 // tools/train_sound.py (the generated coefficient file assumes them).
@@ -99,6 +103,8 @@ struct SoundVoice {
     wave: i32 = 0,          // SOUND_WAVE_* for kind WAVE
     mat: f32 = 0.0,         // material 0..1 for kind NEURAL (0 dull .. 1 bright)
     model: i32 = 0,         // learned model inside SOUND_NEURAL_COEF (0 impact, 1 footstep)
+    sample: i64 = -1,       // SOUND_KIND_SAMPLE: index into g_sound_samples
+    spos: f32 = 0.0,        // SOUND_KIND_SAMPLE: playback position, source samples
     mphase: f32[4],         // modal partial phases, cycles, for kind NEURAL
 }
 
@@ -169,6 +175,16 @@ var g_rev_filt: f32[SOUND_REVERB_LINES];
 // sound_contacts. `step` is physics_stats().steps.
 struct SoundContactMark { pkey: i64, step: i64, neural: bool }
 var g_sound_marks: SoundContactMark[>..];
+
+// Registered external samples for SOUND_KIND_SAMPLE voices — recorded or
+// downloaded PCM brought in through sound_sample_register or
+// sound_load_wav (g3.sound_wav). `offset`/`len` index g_sound_sample_pcm
+// in source samples; `rate` is the source sample rate in Hz. Samples are
+// assets, not stream state: they persist across sound_clear, and
+// sound_samples_clear releases them.
+struct SoundSampleRec { offset: i64, len: i64, rate: f64 }
+var g_sound_sample_pcm: f32[>..];
+var g_sound_samples: SoundSampleRec[>..];
 
 // Steps between repeat sounds for one contact pair — about 0.2 s at 60 Hz.
 const SOUND_CONTACT_COOLDOWN = 12;
@@ -510,8 +526,8 @@ fn sound_neural_run(u: f32, mat: f32, f01: f32, osc: f32[:], noise: f32, base: i
 // Start a voice. freq_end <= 0 holds the pitch at freq. `wave` selects
 // the SOUND_WAVE_* function for kind WAVE. Returns false only on bad
 // arguments — a full voice table steals the quietest voice.
-fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32, pan: f32, delay: f32, wave: i32 = 0, mat: f32 = 0.0, model: i32 = 0) -> bool {
-    guard kind >= SOUND_KIND_THUMP && kind <= SOUND_KIND_NEURAL else { return false; }
+fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32, pan: f32, delay: f32, wave: i32 = 0, mat: f32 = 0.0, model: i32 = 0, sample: i64 = -1) -> bool {
+    guard kind >= SOUND_KIND_THUMP && kind <= SOUND_KIND_SAMPLE else { return false; }
     guard dur > 0.0 && amp > 0.0 && delay >= 0.0 else { return false; }
     var fq = freq;
     var fe = freq_end;
@@ -530,7 +546,8 @@ fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: 
         amp: clamp(amp, 0.0, 1.0), dur: dur, age: 0.0, phase: 0.0,
         seed: g_sound_seed | 1, lpf: 0.0, cutoff: cutoff,
         pan: clamp(pan, -1.0, 1.0), wait: delay, wave: wave,
-        mat: clamp(mat, 0.0, 1.0), model: model, mphase: [0.0; 4],
+        mat: clamp(mat, 0.0, 1.0), model: model, sample: sample, spos: 0.0,
+        mphase: [0.0; 4],
     };
     return true;
 }
@@ -687,6 +704,44 @@ fn sound_neural_footstep(strength: f32 = 0.5, pitch: f32 = 1.0, surface: f32 = 0
     return ok;
 }
 
+// Register a mono f32 PCM buffer (samples in [-1,1]) at `rate` Hz and
+// return its sample id for sound_sample, or -1 on bad arguments. The
+// data is copied into the sample arena — the caller's slice is not
+// retained. g3.sound_wav's sound_load_wav decodes a WAV file into this.
+fn sound_sample_register(pcm: f32[:], rate: f64) -> i64 {
+    guard rate > 0.0 && pcm.len > 0 else { return -1; }
+    let id = g_sound_samples.len;
+    let off = g_sound_sample_pcm.len;
+    for i in 0..pcm.len { g_sound_sample_pcm.push(pcm[i]); }
+    g_sound_samples.push(SoundSampleRec { offset: off, len: pcm.len, rate: rate });
+    return id;
+}
+
+// Release every registered sample. Voices already playing keep their
+// id but find no data — call this only when nothing references them.
+fn sound_samples_clear() {
+    g_sound_sample_pcm.clear();
+    g_sound_samples.clear();
+}
+
+fn sound_sample_count() -> i64 { return g_sound_samples.len; }
+
+// Play a registered sample once: `gain` is the voice amplitude (0..1),
+// `pan` -1..+1, `delay` seconds of head start, `speed` a playback-rate
+// multiplier (2.0 is an octave up and half the duration). The voice's
+// `freq` field carries the source->output sample step; `dur` is the
+// source duration divided by speed. Returns false on a bad id.
+fn sound_sample(id: i64, gain: f32 = 1.0, pan: f32 = 0.0, delay: f32 = 0.0, speed: f32 = 1.0) -> bool {
+    guard id >= 0 && id < g_sound_samples.len else { return false; }
+    guard gain > 0.0 && speed > 0.0 && delay >= 0.0 else { return false; }
+    let s = g_sound_samples[id];
+    let step = (s.rate * speed / g_sound_rate) as f32;
+    let dur = (s.len / s.rate / speed) as f32;
+    guard step > 0.0 && dur > 0.0 else { return false; }
+    return sound_spawn(SOUND_KIND_SAMPLE, step, 0.0, dur,
+                       clamp(gain, 0.0, 1.0), 0.0, pan, delay, 0, 0.0, 0, id);
+}
+
 // Mix every live voice for `dt` seconds and append the result to the PCM
 // buffer — one sample per channel per frame (mono, or interleaved L/R when
 // sound_init selected two channels). Call once per frame after spawning
@@ -754,6 +809,26 @@ fn sound_render(dt: f64) {
                         sample = sound_neural_run(u, g_sound_voices[v].mat, f / 1000.0,
                                                   osc[..], nz, base) *
                                  clamp(age / 0.003, 0.0, 1.0);
+                    } else if g_sound_voices[v].kind == SOUND_KIND_SAMPLE {
+                        // Registered external PCM, linear-interpolated at
+                        // the voice's rate step (freq). Short fades keep
+                        // the edges click-free.
+                        let s = g_sound_samples[g_sound_voices[v].sample];
+                        var sv: f32 = 0.0;
+                        let pos = g_sound_voices[v].spos;
+                        if pos >= 0.0 && pos < s.len {
+                            let i0 = floor(pos) as i64;
+                            let frac = pos - i0;
+                            let a = g_sound_sample_pcm[s.offset + i0];
+                            let b = if i0 + 1 < s.len {
+                                g_sound_sample_pcm[s.offset + i0 + 1]
+                            } else { a };
+                            sv = a + (b - a) * frac;
+                        }
+                        let fi = clamp(age / 0.005, 0.0, 1.0);
+                        let fo = clamp((dur - age) / 0.010, 0.0, 1.0);
+                        sample = sv * min(fi, fo);
+                        g_sound_voices[v].spos += g_sound_voices[v].freq;
                     } else {
                         let f = g_sound_voices[v].freq +
                             (g_sound_voices[v].freq_end - g_sound_voices[v].freq) * (age / dur);

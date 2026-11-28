@@ -1,12 +1,15 @@
 // WAV export for the sound module's PCM buffer: serialize the mono f32
-// samples as a 16-bit PCM RIFF/WAVE file. Split from sound.goose so the
-// synthesizer stays linkable where `os` file output is not wanted; import
-// g3.sound_wav alongside g3.sound.
+// samples as a 16-bit PCM RIFF/WAVE file, and decode 16-bit PCM WAV
+// files back into registered samples. Split from sound.goose so the
+// synthesizer stays linkable where `os` file output is not wanted;
+// import g3.sound_wav alongside g3.sound.
 //
 //   sound_write_wav("impact.wav")          // whole buffer
 //   sound_write_wav_pending("chunk.wav")   // only since last sound_commit
 //   var bytes: u8[>..] = [];
 //   sound_wav_bytes(bytes);                // same bytes, for your own sink
+//   var id = sound_load_wav("step.wav");   // decode + register a sample
+//   sound_sample(id, 0.8, -0.5);           // play it as a voice
 
 import os;
 import g3.sound;
@@ -52,7 +55,9 @@ fn sound_wav_samples(out: u8[>..]&, start: i64) {
     sound_wav_u32(out, data_bytes as u32);
     for i in start..g_sound_pcm.len {
         let s = clamp(g_sound_pcm[i], -1.0, 1.0);
-        sound_wav_u16(out, ((s * 32767.0 + 32768.0) as i64) as u16);
+        // Signed 16-bit PCM: negative values wrap to two's complement
+        // through the u16 write below.
+        sound_wav_u16(out, (s * 32767.0) as i64 as u16);
     }
 }
 
@@ -83,4 +88,75 @@ fn sound_write_wav_pending(path: const u8[:]) -> bool {
     var bytes: u8[>..] = [];
     sound_wav_pending_bytes(bytes);
     return write_file(path, bytes[..]);
+}
+
+fn sound_wav_u16_at(b: u8[:], i: i64) -> i64 {
+    return b[i] | ((b[i + 1] as i64) << 8);
+}
+
+fn sound_wav_u32_at(b: u8[:], i: i64) -> i64 {
+    return b[i] | ((b[i + 1] as i64) << 8) |
+           ((b[i + 2] as i64) << 16) | ((b[i + 3] as i64) << 24);
+}
+
+fn sound_wav_tag_at(b: u8[:], i: i64, tag: const u8[:]) -> bool {
+    if i + tag.len > b.len { return false; }
+    for k in 0..tag.len {
+        if b[i + k] != tag[k] { return false; }
+    }
+    return true;
+}
+
+// Load a 16-bit PCM WAV file (mono or stereo) and register its audio as
+// a g3.sound sample — returns the id for sound_sample, or -1 when the
+// file is missing, not RIFF/WAVE, or not 16-bit PCM. Stereo is downmixed
+// to mono; the sample rate comes from the fmt chunk, so sound_sample
+// plays it at the right pitch regardless of the output rate.
+fn sound_load_wav(path: const u8[:]) -> i64 {
+    var bytes: u8[>..] = [];
+    if !read_file(path, bytes) { return -1; }
+    let n = bytes.len;
+    guard n > 12 else { return -1; }
+    if !sound_wav_tag_at(bytes[..], 0, "RIFF") ||
+       !sound_wav_tag_at(bytes[..], 8, "WAVE") { return -1; }
+    var fmt_ok = false;
+    var audio_fmt: i64 = 0;
+    var channels: i64 = 0;
+    var rate: i64 = 0;
+    var bits: i64 = 0;
+    var data_off: i64 = -1;
+    var data_len: i64 = 0;
+    var off: i64 = 12;
+    while off + 8 <= n {
+        let size = sound_wav_u32_at(bytes[..], off + 4);
+        let payload = off + 8;
+        if payload > n { break; }
+        if sound_wav_tag_at(bytes[..], off, "fmt ") {
+            audio_fmt = sound_wav_u16_at(bytes[..], payload);
+            channels = sound_wav_u16_at(bytes[..], payload + 2);
+            rate = sound_wav_u32_at(bytes[..], payload + 4);
+            bits = sound_wav_u16_at(bytes[..], payload + 14);
+            fmt_ok = true;
+        } else if sound_wav_tag_at(bytes[..], off, "data") && data_off < 0 {
+            data_off = payload;
+            data_len = min(size, n - payload);
+        }
+        off = payload + size + (size & 1);  // chunks are word-aligned
+    }
+    guard fmt_ok && data_off >= 0 && rate > 0 else { return -1; }
+    guard audio_fmt == 1 && bits == 16 else { return -1; }
+    guard channels == 1 || channels == 2 else { return -1; }
+    let frames = data_len / (channels * 2);
+    var pcm: f32[>..] = [];
+    for i in 0..frames {
+        var sum: f32 = 0.0;
+        for c in 0..channels {
+            let j = data_off + (i * channels + c) * 2;
+            let v = sound_wav_u16_at(bytes[..], j);
+            let s = if v >= 32768 { v - 65536 } else { v };
+            sum += s / 32768.0;
+        }
+        pcm.push(sum / channels);
+    }
+    return sound_sample_register(pcm[..], rate);
 }

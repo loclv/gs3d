@@ -31,6 +31,7 @@
 | `src/test_sound.goose` | sound synth checks: envelopes, PCM bounds, voice cap, WAV bytes, physics-contact impacts |
 | `src/sample_sound.goose` | listenable ~31 s stereo demo → `build/sound_demo.wav`: waveforms, presets, neural impacts, arpeggio, physics impacts |
 | `src/sample_footsteps.goose` | listenable ~6 s footstep demo → `build/footsteps.wav`: alternating L/R learned steps, carpet then tile |
+| `src/sample_external.goose` | external-sample demo → `build/external_demo.wav`: `sound_load_wav` + `sound_sample` fired by a gait clock and physics contacts, synth fallback |
 | `src/benchmark_transforms.goose` | native transform benchmark |
 | `src/benchmark_physics*.goose` | headless solver benchmarks |
 | `src/game_web.goose` | Beacon Run browser entry point (`--game`) |

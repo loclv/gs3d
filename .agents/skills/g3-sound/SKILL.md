@@ -65,6 +65,20 @@ and (unexported) could feed wasm later.
   unlearnable because the model's quadrature coefficients can't see
   them. `sound.goose` must `import g3.sound_neural`; const float
   literals are f64 so coefficient reads need `as f32`.
+- `sound_sample_register(pcm: f32[:], rate) -> i64`,
+  `sound_load_wav(path) -> i64` (in `g3.sound_wav`: 16-bit PCM WAV,
+  stereo downmixed to mono, rate taken from the fmt chunk), and
+  `sound_sample(id, gain, pan, delay, speed)` — the sampled-voice path
+  (`SOUND_KIND_SAMPLE = 5`): external/recorded/downloaded audio played
+  once with linear interpolation, 5 ms fade-in / 10 ms fade-out, gain,
+  pan and a speed multiplier. The voice's `freq` field carries the
+  source→output sample step and `spos` the playback position; `dur` is
+  source duration ÷ speed. Registered samples live in
+  `g_sound_sample_pcm`/`g_sound_samples`, persist across `sound_clear`
+  (they are assets, not stream state) and are released by
+  `sound_samples_clear()`; `sound_sample_count()` reports the table
+  size. WAV decode rejects non-RIFF, non-16-bit-PCM and
+  non-mono/stereo files with -1.
 - `sound_clear()` resets buffer, voices, marks and the contact cooldown.
 
 ## Panning, listener and distance
@@ -162,15 +176,16 @@ events emitted.
 
 - `goose check src/test_sound.goose` — typechecks the module graph.
 - `G3_NATIVE_CC=/usr/bin/cc goose build --cc tools/native_cc.sh -o
-  build/test_sound src/test_sound.goose && ./build/test_sound` — 66
+  build/test_sound src/test_sound.goose && ./build/test_sound` — 73
   checks: envelopes, bounds, voice-steal cap, WAV header/size (mono +
   stereo), pending/commit, hard-pan channel energy, master
   volume/normalize, echo + reverb tail repeats, scheduling delay,
   presets, soft-clip saturation, math waveforms (incl. Fourier-vs-sine
   harmonic difference), neural impact spawn/render/bounds,
   material-dependent timbre and neural footstep surface response,
-  listener pan + attenuation on a real dropped-sphere impact, neural
-  contacts emitting learned impacts and staying silent at rest.
+  registered-sample playback and WAV load round-trip, listener pan +
+  attenuation on a real dropped-sphere impact, neural contacts emitting
+  learned impacts and staying silent at rest.
 - `./build_native.sh --test` runs it with the rest of the suite.
 - Listen by ear: `goose build --cc tools/native_cc.sh -o build/sample_sound
   src/sample_sound.goose && ./build/sample_sound [out.wav]` — a ~31 s
@@ -179,6 +194,11 @@ events emitted.
   `build/sound_demo.wav` by default; play it with `afplay` or `open`.
   `src/sample_footsteps.goose` does the same for
   `sound_neural_footstep` → `build/footsteps.wav` (~6 s of alternating
-  L/R steps, carpet then tile).
+  L/R steps, carpet then tile). `src/sample_external.goose` demos the
+  sampled path → `build/external_demo.wav` (~14 s): `sound_load_wav`
+  registers WAV inputs and `sound_sample` fires them from a gait clock
+  and physics contacts, with synth fallback when files are absent —
+  `./build/sample_external build/footsteps.wav build/footsteps.wav`
+  plays a real sample end to end.
   On machines where the default C compiler is broken, prefix builds
   with `G3_NATIVE_CC=/usr/bin/cc`.

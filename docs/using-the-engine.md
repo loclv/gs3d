@@ -127,7 +127,12 @@ What the API gives you:
   (modal partials + shaped noise; `material` 0 = dull, 1 = bright),
   plus `sound_neural_footstep(strength, pitch, surface, pan)` — the
   same learned-voice machinery on a damped thud+scuff model
-  (`surface` 0 = carpet, 1 = tile) with a layered heel click)
+  (`surface` 0 = carpet, 1 = tile) with a layered heel click), and the
+  sampled-voice path for external audio: `sound_sample_register(pcm,
+  rate)` or `sound_load_wav(path)` (16-bit PCM WAV via `g3.sound_wav`,
+  stereo downmixed) returns a sample id that `sound_sample(id, gain,
+  pan, delay, speed)` plays once — so a downloaded footstep or impact
+  recording can be fired by the same physics events as synth voices)
   and
   call `sound_render(dt)` to append samples. `sound_contacts(scale,
   min_speed)` after `physics_step` turns contact approach speeds into
@@ -161,8 +166,12 @@ What the API gives you:
   `src/sample_sound.goose` covers every voice kind, the bus effects and
   physics-driven neural impacts; `src/sample_footsteps.goose` renders a
   short alternating-steps clip to `build/footsteps.wav` for auditioning
-  `sound_neural_footstep` (carpet then tile). Both take an optional
-  output path argument.
+  `sound_neural_footstep` (carpet then tile); and
+  `src/sample_external.goose` demonstrates the sampled path — it loads
+  WAV files with `sound_load_wav`, fires them from a walking gait and
+  from real physics contacts via `sound_sample`, falling back to the
+  synth presets when the files are absent → `build/external_demo.wav`.
+  All take optional path arguments.
 * Meshes — `mesh_cube(half)`, `mesh_sphere(radius, rings, segments)`,
   `mesh_plane(size, tiles)`, plus `push_vertex`/`push_triangle`/`mesh_close`
   for your own geometry. Pushes stage one mesh and `mesh_close(fv, fi)` closes

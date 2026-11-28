@@ -308,6 +308,43 @@ fn main() {
     }
     testing::check(sdiff > 0.5, "surface parameter changes the neural footstep");
 
+    // --- registered samples ------------------------------------------------
+    g3::sound_clear();
+    g3::sound_samples_clear();
+    // A short sine burst registered as external PCM.
+    var regpcm: f32[>..] = [];
+    for i in 0..2205 {
+        regpcm.push(sin(i as f32 * 0.05) * 0.5);
+    }
+    let sid = g3::sound_sample_register(regpcm[..], 22050.0);
+    testing::check(sid == 0 && g3::sound_sample_count() == 1 &&
+                   g3::sound_sample_register([], 22050.0) < 0,
+                   "sample register stores PCM and rejects empty");
+    testing::check(g3::sound_sample(sid, 0.8, 0.0) &&
+                   !g3::sound_sample(99, 0.8) && !g3::sound_sample(sid, 0.0),
+                   "sample voice spawns and rejects bad args");
+    g3::sound_render(0.2);
+    testing::check(g3::sound_pending_peak() > 0.1,
+                   "registered sample plays audibly");
+    // Round-trip: write the buffer to WAV, load it back as a sample.
+    g3::sound_clear();
+    g3::sound_tone(440.0, 0.1, 0.5);
+    g3::sound_render(0.15);
+    testing::check(g3::sound_write_wav("build/test_reload.wav"),
+                   "reload fixture wav writes");
+    let lid = g3::sound_load_wav("build/test_reload.wav");
+    testing::check(lid >= 0, "sound_load_wav decodes our own writer");
+    testing::check(g3::sound_load_wav("build/does_not_exist.wav") < 0,
+                   "sound_load_wav rejects a missing file");
+    if lid >= 0 {
+        g3::sound_clear();
+        g3::sound_sample(lid, 0.9, 0.0);
+        g3::sound_render(0.15);
+        testing::check(g3::sound_pending_peak() > 0.1,
+                       "loaded wav sample plays audibly");
+    }
+    g3::sound_samples_clear();
+
     // --- physics bridge --------------------------------------------------
     // Static floor box, dynamic sphere dropped onto it. The first contact
     // step has real closing speed; once the sphere rests, contacts stay
