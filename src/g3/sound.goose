@@ -447,6 +447,17 @@ fn sound_wave_sample(wave: i32, phase: f32) -> f32 {
     return sin(phase * TAU);
 }
 
+// Dot product of one PSI-length coefficient row against the envelope
+// basis — one learned envelope (per partial quadrature, noise or
+// constant term).
+fn sound_neural_env(psi: f32[:], col: i64) -> f32 {
+    var e: f32 = 0.0;
+    for j in 0..SOUND_NEURAL_PSI {
+        e += (SOUND_NEURAL_COEF[col + j] as f32) * psi[j];
+    }
+    return e;
+}
+
 // One evaluation of the learned impact model: a factored ridge
 // regression (tools/train_sound.py) giving each modal partial its own
 // learned envelope over the psi basis, plus learned noise and constant
@@ -473,21 +484,13 @@ fn sound_neural_run(u: f32, mat: f32, f01: f32, osc: f32[:], noise: f32) -> f32 
     var col: i64 = 0;
     for i in 0..SOUND_NEURAL_NMODAL {
         for s in 0..2 {
-            var e: f32 = 0.0;
-            for j in 0..SOUND_NEURAL_PSI {
-                e += (SOUND_NEURAL_COEF[col + j] as f32) * psi[j];
-            }
-            y += e * osc[i * 2 + s];
+            y += sound_neural_env(psi[..], col) * osc[i * 2 + s];
             col += SOUND_NEURAL_PSI;
         }
     }
-    var en: f32 = 0.0;
-    for j in 0..SOUND_NEURAL_PSI { en += (SOUND_NEURAL_COEF[col + j] as f32) * psi[j]; }
-    y += en * noise;
+    y += sound_neural_env(psi[..], col) * noise;
     col += SOUND_NEURAL_PSI;
-    var ed: f32 = 0.0;
-    for j in 0..SOUND_NEURAL_PSI { ed += (SOUND_NEURAL_COEF[col + j] as f32) * psi[j]; }
-    y += ed;
+    y += sound_neural_env(psi[..], col);
     return y;
 }
 
@@ -690,10 +693,10 @@ fn sound_render(dt: f64) {
                         // Only a short attack ramp is applied here to
                         // avoid a start click.
                         let u = clamp(age / dur, 0.0, 1.0);
+                        let f = g_sound_voices[v].freq +
+                            (g_sound_voices[v].freq_end - g_sound_voices[v].freq) * u;
                         var osc: f32[8];
                         for m in 0..SOUND_NEURAL_NMODAL {
-                            let f = g_sound_voices[v].freq +
-                                (g_sound_voices[v].freq_end - g_sound_voices[v].freq) * u;
                             g_sound_voices[v].mphase[m] += f * (SOUND_NEURAL_MODAL[m] as f32) * inv_rate;
                             // floor-wrap: a partial can advance several
                             // cycles per sample at low rates/high pitch.
@@ -703,8 +706,6 @@ fn sound_render(dt: f64) {
                         }
                         g_sound_voices[v].seed = g_sound_voices[v].seed * 1664525 + 1013904223;
                         let nz = ((g_sound_voices[v].seed >> 8) as f32) / 8388608.0 - 1.0;
-                        let f = g_sound_voices[v].freq +
-                            (g_sound_voices[v].freq_end - g_sound_voices[v].freq) * u;
                         sample = sound_neural_run(u, g_sound_voices[v].mat, f / 1000.0,
                                                   osc[..], nz) *
                                  clamp(age / 0.003, 0.0, 1.0);
