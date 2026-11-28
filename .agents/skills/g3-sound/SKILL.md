@@ -26,6 +26,7 @@ and (unexported) could feed wasm later.
   `SOUND_WAVE_SINE`/`TRIANGLE`/`SAW`/`SQUARE`/`FOURIER`, the last a
   band-limited square summed from the first 8 odd harmonics scaled 4/π.
   Spawn it with `sound_wave(freq, dur, amp, wave, freq_end, pan)`.
+  `SOUND_KIND_NEURAL` is the learned voice (below).
   `SOUND_MAX_VOICES = 64`; a full table steals the
   quietest voice (scheduled `wait` voices score near zero) rather than
   dropping the event — `sound_active_voices()` reports the live count.
@@ -41,6 +42,17 @@ and (unexported) could feed wasm later.
   delay) and `sound_bell(strength, pan)` (four inharmonic sine
   partials at ~1/2.76/5.4/8.9× base, longest/loudest fundamental) are
   one-call presets — all return false on strength <= 0.
+- `sound_neural_impact(strength, pitch = 1.0, material = 0.5, pan = 0.0)`
+  — the ML voice. A factored ridge regression (classical ML, fit
+  offline) gives each of 4 modal partials its own learned envelope over
+  a 14-term polynomial basis in normalized age, material and
+  frequency, plus learned noise and constant terms — ~150 MACs/sample.
+  Coefficients are generated into `src/g3/sound_neural.goose` by
+  `tools/train_sound.py` (needs numpy; venv at /tmp/sndml). Partial
+  phases in the training target are FIXED constants — random phases are
+  unlearnable because the model's quadrature coefficients can't see
+  them. `sound.goose` must `import g3.sound_neural`; const float
+  literals are f64 so coefficient reads need `as f32`.
 - `sound_clear()` resets buffer, voices, marks and the contact cooldown.
 
 ## Panning, listener and distance
@@ -130,15 +142,17 @@ events emitted.
 
 - `goose check src/test_sound.goose` — typechecks the module graph.
 - `G3_NATIVE_CC=/usr/bin/cc goose build --cc tools/native_cc.sh -o
-  build/test_sound src/test_sound.goose && ./build/test_sound` — 58
+  build/test_sound src/test_sound.goose && ./build/test_sound` — 61
   checks: envelopes, bounds, voice-steal cap, WAV header/size (mono +
   stereo), pending/commit, hard-pan channel energy, master
   volume/normalize, echo + reverb tail repeats, scheduling delay,
   presets, soft-clip saturation, math waveforms (incl. Fourier-vs-sine
-  harmonic difference), listener pan + attenuation on a real
+  harmonic difference), neural impact spawn/render/bounds and
+  material-dependent timbre, listener pan + attenuation on a real
   dropped-sphere impact, and silence at rest.
 - `./build_native.sh --test` runs it with the rest of the suite.
 - Listen by ear: `goose build --cc tools/native_cc.sh -o build/sample_sound
-  src/sample_sound.goose && ./build/sample_sound [out.wav]` — a ~27 s
-  stereo demo (waveforms, presets, arpeggio, physics impacts through a
-  listener) written to `build/sound_demo.wav` by default.
+  src/sample_sound.goose && ./build/sample_sound [out.wav]` — a ~32 s
+  stereo demo (waveforms, presets, neural impacts sweeping material,
+  arpeggio, physics impacts through a listener) written to
+  `build/sound_demo.wav` by default.

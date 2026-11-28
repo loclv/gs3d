@@ -26,6 +26,10 @@
 //                     square or a band-limited Fourier square built
 //                     from odd harmonics. The MathMusic idea — the
 //                     function itself is the oscillator.
+//   kind 4  neural  — a tiny trained MLP (weights in sound_neural.goose,
+//                     trained by tools/train_sound.py) that maps impact
+//                     parameters and modal phases to samples: learned
+//                     modal-impact synthesis conditioned on physics.
 //
 // sound_contacts() is the thin bridge to g3.physics: call it after
 // physics_step and it turns qualifying contact records into impact events.
@@ -38,6 +42,7 @@ import std;
 import vec;
 import math;
 import g3.physics;
+import g3.sound_neural;
 
 namespace g3;
 
@@ -50,6 +55,16 @@ const SOUND_KIND_THUMP = 0;
 const SOUND_KIND_TONE = 1;
 const SOUND_KIND_NOISE = 2;
 const SOUND_KIND_WAVE = 3;
+const SOUND_KIND_NEURAL = 4;
+
+// Learned impact model dimensions — must match PSI / NMODAL in
+// tools/train_sound.py (the generated coefficient file assumes them).
+const SOUND_NEURAL_PSI = 14;
+const SOUND_NEURAL_NMODAL = 4;
+
+// Modal partial ratios for SOUND_KIND_NEURAL voices — must match
+// MODAL in tools/train_sound.py (the network was trained on these).
+const SOUND_NEURAL_MODAL = [1.0, 2.76, 5.40, 8.93];
 
 // Waveforms for SOUND_KIND_WAVE, the `wave` argument of sound_wave.
 // All are functions of the voice phase in cycles, band-limited where it
@@ -75,6 +90,8 @@ struct SoundVoice {
     pan: f32 = 0.0,         // -1 left .. +1 right; ignored in mono
     wait: f32 = 0.0,        // seconds of silence before the voice sounds
     wave: i32 = 0,          // SOUND_WAVE_* for kind WAVE
+    mat: f32 = 0.0,         // material 0..1 for kind NEURAL (0 dull .. 1 bright)
+    mphase: f32[4],         // modal partial phases, cycles, for kind NEURAL
 }
 
 var g_sound_rate: f64 = 48000.0;
@@ -428,11 +445,55 @@ fn sound_wave_sample(wave: i32, phase: f32) -> f32 {
     return sin(phase * TAU);
 }
 
+// One evaluation of the learned impact model: a factored ridge
+// regression (tools/train_sound.py) giving each modal partial its own
+// learned envelope over the psi basis, plus learned noise and constant
+// terms. `osc` holds sin/cos pairs per partial (osc[i*2]=sin, [i*2+1]=
+// cos). ~150 multiply-adds per call.
+fn sound_neural_run(u: f32, mat: f32, f01: f32, osc: f32[:], noise: f32) -> f32 {
+    // Envelope basis — must match psi_matrix in tools/train_sound.py.
+    var psi: f32[SOUND_NEURAL_PSI];
+    psi[0] = 1.0;
+    psi[1] = u;
+    psi[2] = u * u;
+    psi[3] = u * u * u;
+    psi[4] = u * u * u * u;
+    psi[5] = mat;
+    psi[6] = mat * u;
+    psi[7] = mat * u * u;
+    psi[8] = mat * u * u * u;
+    psi[9] = mat * u * u * u * u;
+    psi[10] = f01;
+    psi[11] = f01 * u;
+    psi[12] = f01 * u * u;
+    psi[13] = f01 * mat;
+    var y: f32 = 0.0;
+    var col: i64 = 0;
+    for i in 0..SOUND_NEURAL_NMODAL {
+        for s in 0..2 {
+            var e: f32 = 0.0;
+            for j in 0..SOUND_NEURAL_PSI {
+                e += (SOUND_NEURAL_COEF[col + j] as f32) * psi[j];
+            }
+            y += e * osc[i * 2 + s];
+            col += SOUND_NEURAL_PSI;
+        }
+    }
+    var en: f32 = 0.0;
+    for j in 0..SOUND_NEURAL_PSI { en += (SOUND_NEURAL_COEF[col + j] as f32) * psi[j]; }
+    y += en * noise;
+    col += SOUND_NEURAL_PSI;
+    var ed: f32 = 0.0;
+    for j in 0..SOUND_NEURAL_PSI { ed += (SOUND_NEURAL_COEF[col + j] as f32) * psi[j]; }
+    y += ed;
+    return y;
+}
+
 // Start a voice. freq_end <= 0 holds the pitch at freq. `wave` selects
 // the SOUND_WAVE_* function for kind WAVE. Returns false only on bad
 // arguments — a full voice table steals the quietest voice.
-fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32, pan: f32, delay: f32, wave: i32 = 0) -> bool {
-    guard kind >= SOUND_KIND_THUMP && kind <= SOUND_KIND_WAVE else { return false; }
+fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: f32, pan: f32, delay: f32, wave: i32 = 0, mat: f32 = 0.0) -> bool {
+    guard kind >= SOUND_KIND_THUMP && kind <= SOUND_KIND_NEURAL else { return false; }
     guard dur > 0.0 && amp > 0.0 && delay >= 0.0 else { return false; }
     var fq = freq;
     var fe = freq_end;
@@ -451,6 +512,7 @@ fn sound_spawn(kind: i32, freq: f32, freq_end: f32, dur: f32, amp: f32, cutoff: 
         amp: clamp(amp, 0.0, 1.0), dur: dur, age: 0.0, phase: 0.0,
         seed: g_sound_seed | 1, lpf: 0.0, cutoff: cutoff,
         pan: clamp(pan, -1.0, 1.0), wait: delay, wave: wave,
+        mat: clamp(mat, 0.0, 1.0), mphase: [0.0; 4],
     };
     return true;
 }
@@ -569,6 +631,22 @@ fn sound_bell(strength: f32 = 0.6, pan: f32 = 0.0) -> bool {
     return ok;
 }
 
+// A learned impact: a small regression model (tools/train_sound.py,
+// coefficients in sound_neural.goose) synthesizes the struck-object
+// sound directly from the event parameters — strength, pitch (base
+// modal frequency), and `material` 0..1 (0 dull wood, 1 bright metal).
+// This is the ML counterpart of sound_impact: physics features in,
+// learned waveform out. ~150 multiply-adds per sample per voice.
+fn sound_neural_impact(strength: f32, pitch: f32 = 1.0, material: f32 = 0.5, pan: f32 = 0.0) -> bool {
+    let s = clamp(strength, 0.0, 1.0);
+    guard s > 0.001 else { return false; }
+    g_sound_seed = g_sound_seed * 1664525 + 1013904223;
+    let jitter = 0.94 + ((g_sound_seed >> 8) as f32) / 8388608.0 * 0.12;
+    let p = clamp(pitch * jitter, 0.25, 4.0);
+    return sound_spawn(SOUND_KIND_NEURAL, 200.0 * p, 0.0,
+                       0.35 + 0.45 * s, 0.9 * s, 0.0, pan, 0.0, 0, material);
+}
+
 // Mix every live voice for `dt` seconds and append the result to the PCM
 // buffer — one sample per channel per frame (mono, or interleaved L/R when
 // sound_init selected two channels). Call once per frame after spawning
@@ -602,6 +680,32 @@ fn sound_render(dt: f64) {
                         let a = clamp(g_sound_voices[v].cutoff, 0.001, 1.0);
                         g_sound_voices[v].lpf += a * (white - g_sound_voices[v].lpf);
                         sample = g_sound_voices[v].lpf * sound_envelope(age, dur, 0.001, 5.0);
+                    } else if g_sound_voices[v].kind == SOUND_KIND_NEURAL {
+                        // Learned modal impact: four inharmonic partial
+                        // phases plus one noise value feed the model,
+                        // which returns the unscaled sound — the common
+                        // `amp` multiply below restores the strength.
+                        // Only a short attack ramp is applied here to
+                        // avoid a start click.
+                        let u = clamp(age / dur, 0.0, 1.0);
+                        var osc: f32[8];
+                        for m in 0..SOUND_NEURAL_NMODAL {
+                            let f = g_sound_voices[v].freq +
+                                (g_sound_voices[v].freq_end - g_sound_voices[v].freq) * u;
+                            g_sound_voices[v].mphase[m] += f * (SOUND_NEURAL_MODAL[m] as f32) * inv_rate;
+                            // floor-wrap: a partial can advance several
+                            // cycles per sample at low rates/high pitch.
+                            g_sound_voices[v].mphase[m] -= floor(g_sound_voices[v].mphase[m]);
+                            osc[m * 2] = sin(g_sound_voices[v].mphase[m] * TAU);
+                            osc[m * 2 + 1] = cos(g_sound_voices[v].mphase[m] * TAU);
+                        }
+                        g_sound_voices[v].seed = g_sound_voices[v].seed * 1664525 + 1013904223;
+                        let nz = ((g_sound_voices[v].seed >> 8) as f32) / 8388608.0 - 1.0;
+                        let f = g_sound_voices[v].freq +
+                            (g_sound_voices[v].freq_end - g_sound_voices[v].freq) * u;
+                        sample = sound_neural_run(u, g_sound_voices[v].mat, f / 1000.0,
+                                                  osc[..], nz) *
+                                 clamp(age / 0.003, 0.0, 1.0);
                     } else {
                         let f = g_sound_voices[v].freq +
                             (g_sound_voices[v].freq_end - g_sound_voices[v].freq) * (age / dur);

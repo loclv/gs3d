@@ -258,6 +258,32 @@ fn main() {
     g3::sound_render(0.5);
     testing::check(g3::sound_pending_peak() > 0.1, "bell rings audibly");
 
+    // --- learned neural impact ---------------------------------------------
+    g3::sound_clear();
+    testing::check(g3::sound_neural_impact(0.8, 1.0, 0.5, 0.0) &&
+                   !g3::sound_neural_impact(0.0),
+                   "neural impact spawns and rejects silence");
+    g3::sound_render(0.8);
+    var npk = g3::sound_pending_peak();
+    testing::check(npk > 0.1 && npk <= 1.0,
+                   "neural impact renders audibly within bounds");
+    // Material must change the sound: wood (0) and metal (1) render
+    // differently even at the same strength and pitch.
+    g3::sound_clear();
+    g3::sound_neural_impact(0.9, 1.0, 0.0, 0.0);
+    g3::sound_render(0.4);
+    var wpcm: f32[>..] = [];
+    for s in g3::sound_pcm() { wpcm.push(s); }
+    g3::sound_clear();
+    g3::sound_neural_impact(0.9, 1.0, 1.0, 0.0);
+    g3::sound_render(0.4);
+    var mdiff: f32 = 0.0;
+    let mpcm = g3::sound_pcm();
+    for i in 0..wpcm.len {
+        mdiff += abs(wpcm[i] - mpcm[i]);
+    }
+    testing::check(mdiff > 1.0, "material parameter changes the neural timbre");
+
     // --- physics bridge --------------------------------------------------
     // Static floor box, dynamic sphere dropped onto it. The first contact
     // step has real closing speed; once the sphere rests, contacts stay

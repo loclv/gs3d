@@ -1,7 +1,7 @@
-// A listenable demo of g3.sound: renders a ~20 second stereo soundscape
+// A listenable demo of g3.sound: renders a ~27 second stereo soundscape
 // to a WAV file so the synth can be auditioned by ear — math waveforms,
-// every preset, a tone arpeggio over a noise bed, and physics-driven
-// impacts panned by a listener.
+// every preset, learned neural impacts, a tone arpeggio over a noise
+// bed, and physics-driven impacts panned by a listener.
 //
 //   goose build --cc tools/native_cc.sh -o build/sample_sound src/sample_sound.goose
 //   ./build/sample_sound        -> writes build/sound_demo.wav
@@ -67,6 +67,18 @@ fn main() {
     g3::sound_coin(0.8, 0.4);      render_secs(0.9);
     g3::sound_bell(0.7, -0.2);     render_secs(1.4);
     g3::sound_explosion(0.9, 0.2); render_secs(1.6);
+
+    // --- 2b. Learned neural impacts: the ML voice, material swept ----
+    // wood -> metal, low -> high pitch, alternating sides.
+    var m: i64 = 0;
+    while m < 6 {
+        let mat = m as f32 / 5.0;
+        let pan = if m % 2 == 0 { -0.5 } else { 0.5 };
+        g3::sound_neural_impact(0.85, 0.8 + m * 0.15, mat, pan);
+        render_secs(0.7);
+        m += 1;
+    }
+    render_secs(0.8);
 
     // --- 3. Tone arpeggio over a lowpassed noise bed --------------------
     g3::sound_noise(4.5, 0.12, 0.15, 0.0);

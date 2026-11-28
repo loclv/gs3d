@@ -110,7 +110,11 @@ and the [Three.js roadmap](threejs-roadmap.md).
   saw, square and a band-limited Fourier square summed from odd
   harmonics — and `sound_explosion`/`sound_footstep`/`sound_laser`/
   `sound_coin`/`sound_bell` are built-in SFX presets (the bell stacks
-  inharmonic sine partials), voices can be scheduled ahead
+  inharmonic sine partials), `sound_neural_impact` is a learned voice —
+  a small regression model (`tools/train_sound.py` fits modal-impact
+  envelopes offline; coefficients live in `sound_neural.goose`) that
+  synthesizes struck-object audio from strength, pitch and a
+  0..1 material parameter — voices can be scheduled ahead
   with a start delay, a full voice table steals the quietest voice, and
   the master bus soft-clips (rational saturation under ±1) instead of
   hard-clamping. Events export

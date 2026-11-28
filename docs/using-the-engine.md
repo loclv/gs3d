@@ -119,9 +119,12 @@ What the API gives you:
   Per frame spawn events (`sound_impact(strength, pitch,
   pan)`, `sound_tone`, `sound_noise`, the generic `sound_play`, or the
   `sound_explosion`/`sound_footstep`/`sound_laser`/`sound_coin`/
-  `sound_bell` presets, and `sound_wave(freq, dur, amp, wave)` for the
+  `sound_bell` presets, `sound_wave(freq, dur, amp, wave)` for the
   math waveforms — `SOUND_WAVE_SINE`/`TRIANGLE`/`SAW`/`SQUARE`/`FOURIER`,
-  the last a band-limited square built from the first 8 odd harmonics)
+  the last a band-limited square built from the first 8 odd harmonics —
+  and `sound_neural_impact(strength, pitch, material, pan)`, a learned
+  voice whose envelopes were fit offline by `tools/train_sound.py`
+  (modal partials + shaped noise; `material` 0 = dull, 1 = bright))
   and
   call `sound_render(dt)` to append samples. `sound_contacts(scale,
   min_speed)` after `physics_step` turns contact approach speeds into

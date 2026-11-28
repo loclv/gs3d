@@ -15,6 +15,7 @@
 | `src/g3/physics_web.goose` | `g3_phys_*` wasm exports of the rapier facade plus contacts and raycast for the `gs3d/physics` package module |
 | `src/g3/sound.goose` | procedural PCM synth: thump/tone/noise/math-waveform voices (sine, triangle, saw, square, Fourier-series square) with start delay and quietest-voice steal, mono or interleaved-stereo panning, `sound_render`, master volume/normalize/echo/reverb/soft-clip, explosion+footstep+laser+coin+bell presets, `sound_contacts` physics-impact bridge with listener pan + distance attenuation, pending/commit streaming view |
 | `src/g3/sound_wav.goose` | WAV (16-bit PCM) export of the sound buffer via `os` |
+| `src/g3/sound_neural.goose` | generated coefficients for the learned impact voice (`tools/train_sound.py`) |
 | `src/g3/render.goose` | per frame: transforms, frustum cull, draw-list pack, sort, submit |
 | `src/g3/engine.goose` | `init` / `frame` / `shutdown`, input state, stats |
 | `src/g3/gltf_native.goose` | native static GLB and JSON glTF scene and primitive loading into checked handles |
@@ -28,7 +29,7 @@
 | `src/test_game.goose` | Beacon Run rules: scoring, win/lose, reset |
 | `src/test_siege.goose` | Rift Siege rules plus the physics solver checks: colliders, contacts, raycasts, water |
 | `src/test_sound.goose` | sound synth checks: envelopes, PCM bounds, voice cap, WAV bytes, physics-contact impacts |
-| `src/sample_sound.goose` | listenable ~27 s stereo demo → `build/sound_demo.wav`: waveforms, presets, arpeggio, physics impacts |
+| `src/sample_sound.goose` | listenable ~32 s stereo demo → `build/sound_demo.wav`: waveforms, presets, neural impacts, arpeggio, physics impacts |
 | `src/benchmark_transforms.goose` | native transform benchmark |
 | `src/benchmark_physics*.goose` | headless solver benchmarks |
 | `src/game_web.goose` | Beacon Run browser entry point (`--game`) |
