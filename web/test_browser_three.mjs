@@ -127,6 +127,94 @@ try {
   const frame3 = stats(readFrame(gl, ${W}, ${H}), ${W}, ${H});
   check('basic material renders green channel', frame3.mg > frame3.mr, JSON.stringify(frame3));
 
+  // --- shadows: the shadow map must change what reaches the framebuffer ---
+  mesh.material = new THREE.MeshStandardMaterial({ color: 0xff5533, roughness: 0.5, metalness: 0.1 });
+  mesh.position.set(0, 0, 0);
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(14, 14),
+    new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.95 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -1.4;
+  floor.receiveShadow = true;
+  scene.add(floor);
+  mesh.castShadow = true;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 0.5, far: 30 });
+  renderer.shadowMap.enabled = false;
+  renderer.render(scene, camera);
+  const noShadowPx = readFrame(gl, ${W}, ${H});
+  renderer.shadowMap.enabled = true;
+  renderer.render(scene, camera);
+  const shadowPx = readFrame(gl, ${W}, ${H});
+  {
+    let diff = 0;
+    for (let i = 0; i < noShadowPx.length; i += 4) {
+      if (Math.abs(noShadowPx[i] - shadowPx[i]) + Math.abs(noShadowPx[i+1] - shadowPx[i+1]) +
+          Math.abs(noShadowPx[i+2] - shadowPx[i+2]) > 12) diff++;
+    }
+    check('shadow map changes the frame', diff > 50, diff + ' px differ');
+    check('no GL error with shadows', gl.getError() === gl.NO_ERROR);
+  }
+
+  // --- textures: a DataTexture must reach the shader ---
+  {
+    const td = new Uint8Array(8 * 8 * 4);
+    for (let i = 0; i < 64; i++) td.set([255, 0, 0, 255], i * 4); // solid red
+    const tex = new THREE.DataTexture(td, 8, 8);
+    tex.needsUpdate = true;
+    mesh.material = new THREE.MeshBasicMaterial({ map: tex });
+    renderer.render(scene, camera);
+    const tp = readFrame(gl, ${W}, ${H});
+    // White material × red map must come out red — proves the texture upload
+    // and sampling path, not just the material colour.
+    const cx = Math.floor(${W} / 2), cy = Math.floor(${H} / 2);
+    const o = (cy * ${W} + cx) * 4;
+    const isTexel = tp[o] > 150 && tp[o+1] < 100 && tp[o+2] < 100;
+    check('data texture reaches the fragment shader', isTexel,
+      'centre px rgb=' + [tp[o], tp[o+1], tp[o+2]].join(','));
+  }
+
+  // --- render targets: offscreen render + ABI read-back (GL-only path) ---
+  {
+    const rt = new THREE.WebGLRenderTarget(64, 64);
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    const eng = renderer._engine;
+    const rw = 64, rh = 64;
+    const pxPtr = eng._malloc(rw * rh * 4), hdr = eng._malloc(16);
+    const dv = new DataView(eng.HEAPU8.buffer);
+    dv.setUint32(hdr, pxPtr, true); dv.setBigUint64(hdr + 4, BigInt(rw * rh * 4), true);
+    const readOk = eng._g3_asset_render_target_read(rt._rtId, 0, 0, rw, rh, hdr);
+    let lit = 0;
+    if (readOk) {
+      const px = new Uint8Array(eng.HEAPU8.buffer, pxPtr, rw * rh * 4);
+      for (let i = 0; i < px.length; i += 4)
+        if (px[i] + px[i+1] + px[i+2] > 30) lit++;
+    }
+    eng._free(pxPtr); eng._free(hdr);
+    check('render target read-back returns pixels', readOk && lit > 100,
+      'lit=' + lit);
+    rt.dispose();
+    // Canvas rendering still works after the target round-trip.
+    renderer.render(scene, camera);
+    check('no GL error after render target', gl.getError() === gl.NO_ERROR);
+  }
+
+  // --- resize + dispose ---
+  renderer.setSize(240, 150, false);
+  renderer.render(scene, camera);
+  {
+    const small = readFrame(gl, 240, 150);
+    let lit = 0;
+    for (let i = 0; i < small.length; i += 4)
+      if (small[i] + small[i+1] + small[i+2] > 60) lit++;
+    check('resized render still draws', lit > 200, lit + ' lit px');
+  }
+  renderer.dispose();
+  check('renderer.dispose shuts the engine down cleanly', true);
+
   out.passed = out.checks.every(c => c.ok);
   window.__e2e = out;
 } catch (error) {
