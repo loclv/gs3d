@@ -340,4 +340,237 @@ const yoga: Clip = {
   },
 };
 
-export const CLIPS: Clip[] = [idle, walk, wave, jump, dance, squat, pushup, yoga];
+/** Alternating forward lunges — two reps, torso stays tall. */
+const lunge: Clip = {
+  name: 'Lunge',
+  duration: 3.2,
+  tracks: {
+    hips: {
+      position: [
+        k(0, zero()), k(0.6, [0, -0.28, 0], 'inOut'), k(1.0, [0, -0.28, 0], 'inOut'),
+        k(1.4, zero(), 'inOut'), k(2.0, [0, -0.28, 0], 'inOut'), k(2.4, [0, -0.28, 0], 'inOut'),
+        k(2.8, zero(), 'inOut'), k(3.2, zero()),
+      ],
+    },
+    hipL: {
+      rotation: [
+        k(0, zero()), k(0.6, d(-45), 'inOut'), k(1.0, d(-45), 'inOut'),
+        k(1.4, zero(), 'inOut'), k(2.0, zero(), 'inOut'), k(2.4, zero(), 'inOut'),
+        k(2.8, zero(), 'inOut'), k(3.2, zero()),
+      ],
+    },
+    kneeL: {
+      rotation: [
+        k(0, zero()), k(0.6, d(70), 'inOut'), k(1.0, d(70), 'inOut'),
+        k(1.4, zero(), 'inOut'), k(2.0, zero(), 'inOut'), k(2.4, zero(), 'inOut'),
+        k(2.8, zero(), 'inOut'), k(3.2, zero()),
+      ],
+    },
+    hipR: {
+      rotation: [
+        k(0, zero()), k(0.6, d(15), 'inOut'), k(1.0, d(15), 'inOut'),
+        k(1.4, zero(), 'inOut'), k(2.0, d(-45), 'inOut'), k(2.4, d(-45), 'inOut'),
+        k(2.8, zero(), 'inOut'), k(3.2, zero()),
+      ],
+    },
+    kneeR: {
+      rotation: [
+        k(0, zero()), k(0.6, d(10), 'inOut'), k(1.0, d(10), 'inOut'),
+        k(1.4, zero(), 'inOut'), k(2.0, d(70), 'inOut'), k(2.4, d(70), 'inOut'),
+        k(2.8, zero(), 'inOut'), k(3.2, zero()),
+      ],
+    },
+    torso: {
+      rotation: [
+        k(0, zero()), k(0.6, d(6), 'inOut'), k(1.0, d(6), 'inOut'),
+        k(1.4, zero(), 'inOut'), k(2.0, d(6), 'inOut'), k(2.4, d(6), 'inOut'),
+        k(2.8, zero(), 'inOut'), k(3.2, zero()),
+      ],
+    },
+    shoulderL: {
+      rotation: [
+        k(0, zero()), k(0.6, [-20, 0, -10], 'inOut'), k(1.0, [-20, 0, -10], 'inOut'),
+        k(1.4, zero(), 'inOut'), k(2.0, [-20, 0, -10], 'inOut'), k(2.4, [-20, 0, -10], 'inOut'),
+        k(2.8, zero(), 'inOut'), k(3.2, zero()),
+      ],
+    },
+    shoulderR: {
+      rotation: [
+        k(0, zero()), k(0.6, [-20, 0, 10], 'inOut'), k(1.0, [-20, 0, 10], 'inOut'),
+        k(1.4, zero(), 'inOut'), k(2.0, [-20, 0, 10], 'inOut'), k(2.4, [-20, 0, 10], 'inOut'),
+        k(2.8, zero(), 'inOut'), k(3.2, zero()),
+      ],
+    },
+    elbowL: { rotation: [k(0, d(-10)), k(0.6, d(-30), 'inOut'), k(1.0, d(-30), 'inOut'), k(1.4, d(-10), 'inOut'), k(2.0, d(-30), 'inOut'), k(2.4, d(-30), 'inOut'), k(2.8, d(-10), 'inOut'), k(3.2, d(-10))] },
+    elbowR: { rotation: [k(0, d(-10)), k(0.6, d(-30), 'inOut'), k(1.0, d(-30), 'inOut'), k(1.4, d(-10), 'inOut'), k(2.0, d(-30), 'inOut'), k(2.4, d(-30), 'inOut'), k(2.8, d(-10), 'inOut'), k(3.2, d(-10))] },
+    head: { rotation: [k(0, zero()), k(0.6, d(-4), 'inOut'), k(1.0, d(-4), 'inOut'), k(1.4, zero(), 'inOut'), k(2.0, d(-4), 'inOut'), k(2.4, d(-4), 'inOut'), k(2.8, zero(), 'inOut'), k(3.2, zero())] },
+  },
+};
+
+/** Jumping jacks — legs splay on hip Z, arms sweep overhead, small hop. */
+const jumpingJacks: Clip = {
+  name: 'Jumping Jacks',
+  duration: 1.6,
+  tracks: {
+    shoulderL: {
+      rotation: [
+        k(0, [0, 0, -20]), k(0.4, [0, 0, -165], 'out'), k(0.8, [0, 0, -20], 'in'),
+        k(1.2, [0, 0, -165], 'out'), k(1.6, [0, 0, -20], 'in'),
+      ],
+    },
+    shoulderR: {
+      rotation: [
+        k(0, [0, 0, 20]), k(0.4, [0, 0, 165], 'out'), k(0.8, [0, 0, 20], 'in'),
+        k(1.2, [0, 0, 165], 'out'), k(1.6, [0, 0, 20], 'in'),
+      ],
+    },
+    elbowL: { rotation: [k(0, d(-10)), k(0.4, d(-20), 'inOut'), k(0.8, d(-10), 'inOut'), k(1.2, d(-20), 'inOut'), k(1.6, d(-10))] },
+    elbowR: { rotation: [k(0, d(-10)), k(0.4, d(-20), 'inOut'), k(0.8, d(-10), 'inOut'), k(1.2, d(-20), 'inOut'), k(1.6, d(-10))] },
+    hipL: {
+      rotation: [
+        k(0, zero()), k(0.4, [0, 0, -28], 'out'), k(0.8, zero(), 'in'),
+        k(1.2, [0, 0, -28], 'out'), k(1.6, zero(), 'in'),
+      ],
+    },
+    hipR: {
+      rotation: [
+        k(0, zero()), k(0.4, [0, 0, 28], 'out'), k(0.8, zero(), 'in'),
+        k(1.2, [0, 0, 28], 'out'), k(1.6, zero(), 'in'),
+      ],
+    },
+    kneeL: { rotation: [k(0, zero()), k(0.4, d(18), 'inOut'), k(0.8, zero(), 'inOut'), k(1.2, d(18), 'inOut'), k(1.6, zero())] },
+    kneeR: { rotation: [k(0, zero()), k(0.4, d(18), 'inOut'), k(0.8, zero(), 'inOut'), k(1.2, d(18), 'inOut'), k(1.6, zero())] },
+    hips: {
+      position: [
+        k(0, zero()), k(0.4, [0, 0.07, 0], 'out'), k(0.8, [0, -0.02, 0], 'in'),
+        k(1.2, [0, 0.07, 0], 'out'), k(1.6, zero(), 'in'),
+      ],
+      rotation: [k(0, zero()), k(0.4, d(4), 'inOut'), k(0.8, zero(), 'inOut'), k(1.2, d(4), 'inOut'), k(1.6, zero())],
+    },
+    torso: { rotation: [k(0, zero()), k(0.4, d(3), 'inOut'), k(0.8, zero(), 'inOut'), k(1.2, d(3), 'inOut'), k(1.6, zero())] },
+    head: { rotation: [k(0, zero()), k(0.4, d(-4), 'inOut'), k(0.8, zero(), 'inOut'), k(1.2, d(-4), 'inOut'), k(1.6, zero())] },
+  },
+};
+
+/** Burpee: squat down, plank + push-up, back to squat, stand. */
+const burpee: Clip = {
+  name: 'Burpee',
+  duration: 5.0,
+  tracks: {
+    root: {
+      rotation: [
+        k(0, zero()), k(0.7, zero(), 'inOut'), k(1.3, [82, 0, 0], 'inOut'),
+        k(2.9, [82, 0, 0], 'inOut'), k(3.5, zero(), 'inOut'), k(5.0, zero()),
+      ],
+    },
+    hips: {
+      position: [
+        k(0, zero()), k(0.7, [0, -0.3, 0], 'inOut'), k(0.95, [0, -0.3, -0.05], 'inOut'),
+        k(1.3, [0, 0, -0.42], 'inOut'), k(2.9, [0, 0, -0.42], 'inOut'),
+        k(3.3, [0, -0.3, -0.05], 'inOut'), k(3.5, [0, -0.3, 0], 'inOut'),
+        k(4.0, zero(), 'inOut'), k(5.0, zero()),
+      ],
+      rotation: [
+        k(0, zero()), k(0.7, d(12), 'inOut'), k(1.3, d(-4), 'inOut'),
+        k(2.9, d(-4), 'inOut'), k(3.5, d(12), 'inOut'), k(5.0, zero(), 'inOut'),
+      ],
+    },
+    kneeL: {
+      rotation: [
+        k(0, zero()), k(0.7, d(90), 'inOut'), k(1.1, d(8), 'inOut'),
+        k(1.4, d(12), 'inOut'), k(2.9, d(12), 'inOut'), k(3.3, d(85), 'inOut'),
+        k(3.6, d(10), 'inOut'), k(4.1, zero(), 'inOut'), k(5.0, zero()),
+      ],
+    },
+    kneeR: {
+      rotation: [
+        k(0, zero()), k(0.7, d(90), 'inOut'), k(1.1, d(8), 'inOut'),
+        k(1.4, d(12), 'inOut'), k(2.9, d(12), 'inOut'), k(3.3, d(85), 'inOut'),
+        k(3.6, d(10), 'inOut'), k(4.1, zero(), 'inOut'), k(5.0, zero()),
+      ],
+    },
+    hipL: {
+      rotation: [
+        k(0, zero()), k(0.7, d(-30), 'inOut'), k(1.1, zero(), 'inOut'),
+        k(1.4, zero(), 'inOut'), k(2.9, zero(), 'inOut'), k(3.3, d(-28), 'inOut'),
+        k(3.6, d(-5), 'inOut'), k(4.1, zero(), 'inOut'), k(5.0, zero()),
+      ],
+    },
+    hipR: {
+      rotation: [
+        k(0, zero()), k(0.7, d(-30), 'inOut'), k(1.1, zero(), 'inOut'),
+        k(1.4, zero(), 'inOut'), k(2.9, zero(), 'inOut'), k(3.3, d(-28), 'inOut'),
+        k(3.6, d(-5), 'inOut'), k(4.1, zero(), 'inOut'), k(5.0, zero()),
+      ],
+    },
+    elbowL: {
+      rotation: [
+        k(0, d(-10)), k(0.7, d(-40), 'inOut'), k(1.1, d(-15), 'inOut'),
+        k(1.9, d(-72), 'inOut'), k(2.4, d(-72), 'inOut'),
+        k(2.9, d(-15), 'inOut'), k(3.5, d(-40), 'inOut'), k(3.7, d(-10), 'inOut'),
+        k(5.0, d(-10)),
+      ],
+    },
+    elbowR: {
+      rotation: [
+        k(0, d(-10)), k(0.7, d(-40), 'inOut'), k(1.1, d(-15), 'inOut'),
+        k(1.9, d(-72), 'inOut'), k(2.4, d(-72), 'inOut'),
+        k(2.9, d(-15), 'inOut'), k(3.5, d(-40), 'inOut'), k(3.7, d(-10), 'inOut'),
+        k(5.0, d(-10)),
+      ],
+    },
+    shoulderL: {
+      rotation: [
+        k(0, zero()), k(0.7, [-35, 0, -10], 'inOut'), k(1.1, [12, 0, -8], 'inOut'),
+        k(1.9, [30, 0, -8], 'inOut'), k(2.4, [30, 0, -8], 'inOut'),
+        k(2.9, [12, 0, -8], 'inOut'), k(3.5, [-35, 0, -10], 'inOut'),
+        k(4.0, zero(), 'inOut'), k(5.0, zero()),
+      ],
+    },
+    shoulderR: {
+      rotation: [
+        k(0, zero()), k(0.7, [-35, 0, 10], 'inOut'), k(1.1, [12, 0, 8], 'inOut'),
+        k(1.9, [30, 0, 8], 'inOut'), k(2.4, [30, 0, 8], 'inOut'),
+        k(2.9, [12, 0, 8], 'inOut'), k(3.5, [-35, 0, 10], 'inOut'),
+        k(4.0, zero(), 'inOut'), k(5.0, zero()),
+      ],
+    },
+    torso: {
+      rotation: [
+        k(0, zero()), k(0.7, d(14), 'inOut'), k(1.1, d(-4), 'inOut'),
+        k(2.9, d(-4), 'inOut'), k(3.5, d(14), 'inOut'), k(4.2, zero(), 'inOut'),
+        k(5.0, zero()),
+      ],
+    },
+    head: {
+      rotation: [
+        k(0, zero()), k(0.7, d(10), 'inOut'), k(1.1, d(18), 'inOut'),
+        k(2.9, d(18), 'inOut'), k(3.5, d(10), 'inOut'), k(4.2, zero(), 'inOut'),
+        k(5.0, zero()),
+      ],
+    },
+  },
+};
+
+/** Isometric plank hold with a faint breathing sway. */
+const plank: Clip = {
+  name: 'Plank',
+  duration: 3.0,
+  tracks: {
+    root: { rotation: [k(0, [82, 0, 0]), k(1.5, [82, 0, 1.5], 'inOut'), k(3.0, [82, 0, 0], 'inOut')] },
+    hips: {
+      position: [
+        k(0, [0, 0, -0.42]), k(0.75, [0, 0.008, -0.425], 'inOut'),
+        k(1.5, [0, 0, -0.415], 'inOut'), k(2.25, [0, 0.008, -0.425], 'inOut'),
+        k(3.0, [0, 0, -0.42], 'inOut'),
+      ],
+    },
+    elbowL: { rotation: [k(0, d(-18)), k(1.5, d(-21), 'inOut'), k(3.0, d(-18), 'inOut')] },
+    elbowR: { rotation: [k(0, d(-18)), k(1.5, d(-21), 'inOut'), k(3.0, d(-18), 'inOut')] },
+    head: { rotation: [k(0, d(18)), k(3.0, d(18))] },
+    kneeL: { rotation: [k(0, d(10)), k(3.0, d(10))] },
+    kneeR: { rotation: [k(0, d(10)), k(3.0, d(10))] },
+  },
+};
+
+export const CLIPS: Clip[] = [idle, walk, wave, jump, dance, squat, pushup, yoga, lunge, jumpingJacks, burpee, plank];
