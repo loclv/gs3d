@@ -516,6 +516,27 @@ for (let i = 0; i < 5; i++) {
 }
 assert.ok(stoppedCount > 0, `collisionStopped fired (${stoppedCount} pairs)`);
 
+// Soak: a pile of bodies settles without tunneling through the floor.
+const pile = [];
+for (let i = 0; i < 30; i++) {
+  pile.push(world.addBody({
+    node: engine._g3_asset_node(-1, -1),
+    body: RigidBodyDesc.dynamic(),
+    collider: ColliderDesc.ball(0.3),
+    position: [(i % 6) * 0.7 - 1.75, 3 + Math.floor(i / 6) * 0.65, (i % 3) * 0.7 - 0.7],
+  }));
+}
+for (let i = 0; i < 300; i++) world.step();
+for (const b of pile) {
+  assert.ok(b.translation()[1] > 0.2, `pile body stays above floor (y=${b.translation()[1].toFixed(2)})`);
+}
+
+// API validation rejects bad input before it reaches wasm.
+assert.throws(() => world.setTimestep(0), /timestep/, 'timestep 0 rejected');
+assert.throws(() => world.setTimestep(2), /timestep/, 'timestep > 1 rejected');
+assert.throws(() => world.raycast('nope', [0, 0, -1]), /origin/, 'bad origin rejected');
+assert.throws(() => world.addBody({}), /collider/, 'addBody requires collider');
+
 // world.clear() empties the sim; bodies can still be created after.
 world.clear();
 assert.equal(world.contacts().length, 0, 'clear empties contacts');

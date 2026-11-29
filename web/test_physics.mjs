@@ -321,6 +321,23 @@ fixedHandle.remove();
 assert.deepEqual(world.engine.calls.filter(c => c[0] === 'remove').at(-1), ['remove', 7]);
 assert.throws(() => fixedHandle.translation(), AssetError);
 
+// World-level methods accept PhysicsBody handles and forward the numeric
+// id — a handle passed raw would coerce to id 0 at the wasm boundary.
+world.syncFromNode(handle);
+assert.deepEqual(world.engine.calls.filter(c => c[0] === 'sync').at(-1), ['sync', 8]);
+world.applyImpulseAtPoint(handle, [0, 0, 1], [1, 0, 0]);
+assert.equal(world.engine.calls.filter(c => c[0] === 'impulseAt').at(-1)[1], 8);
+world.setTranslation(handle, [9, 9, 9]);
+assert.deepEqual(world.engine.calls.filter(c => c[0] === 'setPos').at(-1).slice(0, 2), ['setPos', 8]);
+world.setLinvel(handle, [0, 1, 0]);
+assert.deepEqual(world.engine.calls.filter(c => c[0] === 'setVel').at(-1).slice(0, 2), ['setVel', 8]);
+world.addForce(handle, [1, 0, 0]);
+assert.deepEqual(world.engine.calls.filter(c => c[0] === 'force').at(-1).slice(0, 2), ['force', 8]);
+world.setKinematic(handle, true);
+assert.deepEqual(world.engine.calls.filter(c => c[0] === 'setKinematic').at(-1), ['setKinematic', 8, true]);
+assert.equal(world.isDynamic(handle), true);
+assert.deepEqual(world.translation(handle), [1, 2, 3]); // vec3 read-back still works
+
 world.dispose();
 world.dispose(); // idempotent
 assert.ok(world.engine.calls.filter(c => c[0] === 'free').length === 2); // scratch + slice header
