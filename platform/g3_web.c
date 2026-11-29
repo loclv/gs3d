@@ -144,8 +144,8 @@ typedef struct {
    them. Copy through aligned float storage before every matrix upload. */
 static void upload_matrix4(GLint location, GLsizei count, GLboolean transpose,
                            const void *packed) {
-    float aligned[16 * 6];
-    if (location < 0 || count < 1 || count > 6) return;
+    float aligned[16 * 12];
+    if (location < 0 || count < 1 || count > 12) return;
     memcpy(aligned, packed, (size_t)count * 16 * sizeof(float));
     glUniformMatrix4fv(location, count, transpose, aligned);
 }
@@ -721,7 +721,7 @@ static const char *FRAGMENT_SRC =
     "                vec3 delta = v_world - light.position.xyz; vec3 ad = abs(delta);\n"
     "                int face = ad.x >= ad.y && ad.x >= ad.z ? (delta.x >= 0.0 ? 0 : 1) : ad.y >= ad.z ? (delta.y >= 0.0 ? 2 : 3) : (delta.z >= 0.0 ? 4 : 5);\n"
     "                vec4 lp = u_point_shadow_matrices[s*6+face] * vec4(v_world, 1.0);\n"
-    "                float refz = lp.z / lp.w * 0.5 + 0.5 - u_point_shadow_params[s].y;\n"
+    "                float refz = lp.z / lp.w * 0.5 + 0.5 - u_point_shadow_params[s].y * u_point_shadow_params[s].w / max(distance_to_light * distance_to_light, 0.0001);\n"
     "                if (lp.w > 0.0 && refz >= 0.0 && refz <= 1.0) {\n"
     "                    int radius=int(u_point_shadow_params[s].z+0.5); float sum=0.0; float count=0.0;\n"
     "                    vec3 ray=normalize(delta); vec3 up=abs(ray.y)<0.99?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0);\n"
@@ -741,7 +741,7 @@ static const char *FRAGMENT_SRC =
     "                    if (all(greaterThanEqual(uvz, vec3(0.0))) && all(lessThan(uvz.xy, vec2(1.0))) && uvz.z <= 1.0) {\n"
     "                        int radius=int(u_spot_shadow_params[s].z+0.5); float sum=0.0; float count=0.0;\n"
     "                        for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++) if(abs(x)<=radius&&abs(y)<=radius) {\n"
-    "                            sum+=spot_shadow_lookup(s,vec3(uvz.xy+vec2(float(x),float(y))/u_shadow_resolution,uvz.z-u_spot_shadow_params[s].y)); count+=1.0;\n"
+    "                            sum+=spot_shadow_lookup(s,vec3(uvz.xy+vec2(float(x),float(y))/u_shadow_resolution,uvz.z-u_spot_shadow_params[s].y*u_spot_shadow_params[s].w/max(distance_to_light*distance_to_light,0.0001))); count+=1.0;\n"
     "                        }\n"
     "                        falloff*=sum/max(count,1.0);\n"
     "                    }\n"

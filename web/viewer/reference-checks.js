@@ -44,6 +44,14 @@ function changedPixels(a, b) {
   }
   return changed;
 }
+function maxChannelDelta(a, b) {
+  let maxd = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+    if (d > maxd) maxd = d;
+  }
+  return maxd;
+}
 
 function readCenterPixel(gl, engine, label) {
   engine._g3_app_frame(1 / 60);
@@ -333,10 +341,14 @@ async function run() {
   check(changedPixels(noEnvironment, environment) > 0, 'environment fill changes rendered pixels');
   check(model.applyLights({ pointShadow: 0 }), 'point shadow map activates');
   const pointShadow = renderAndCheck(gl, engine, 'point shadow');
-  check(changedPixels(environment, pointShadow) > 0, 'point shadow changes rendered pixels');
+  const pointDiff = changedPixels(environment, pointShadow);
+  check(pointDiff > 0, 'point shadow changes rendered pixels diff=' + pointDiff +
+    ' max=' + maxChannelDelta(environment, pointShadow));
   check(model.applyLights({ spotShadow: 1 }), 'spot shadow map activates');
   const spotShadow = renderAndCheck(gl, engine, 'spot shadow');
-  check(changedPixels(environment, spotShadow) > 0, 'spot shadow changes rendered pixels');
+  const spotDiff = changedPixels(environment, spotShadow);
+  check(spotDiff > 0, 'spot shadow changes rendered pixels diff=' + spotDiff +
+    ' max=' + maxChannelDelta(environment, spotShadow));
   check(model.selectCamera(1), 'orthographic camera switches on');
   const orthographic = renderAndCheck(gl, engine, 'orthographic camera');
   check(model.activeCamera === 1 && changedPixels(spotShadow, orthographic) > 0,

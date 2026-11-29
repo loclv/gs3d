@@ -470,10 +470,59 @@ export class DirectionalLight extends Light {
   }
 }
 
+// Point lights cast engine cube maps and spot lights a single 2D map; both
+// share the engine's one shadow resolution, so mapSize collapses to it the
+// same way the directional shadow does. camera exists for API parity —
+// the engine derives its own cube faces / spot frustum.
+export class PointLightShadow {
+  mapSize: Vector2;
+  bias: number;
+  radius: number;
+  camera: { fov: number; aspect: number; near: number; far: number; updateProjectionMatrix(): void };
+  map: any;
+  mapPass: any;
+  autoUpdate: boolean;
+  needsUpdate: boolean;
+  constructor() {
+    this.mapSize = new Vector2(512, 512);
+    this.bias = 0;
+    this.radius = 4;
+    this.camera = { fov: 90, aspect: 1, near: 0.5, far: 500, updateProjectionMatrix() {} };
+    this.map = null;
+    this.mapPass = null;
+    this.autoUpdate = true;
+    this.needsUpdate = true;
+  }
+  dispose() {}
+}
+
+export class SpotLightShadow {
+  mapSize: Vector2;
+  bias: number;
+  radius: number;
+  camera: { fov: number; aspect: number; near: number; far: number; updateProjectionMatrix(): void };
+  map: any;
+  mapPass: any;
+  autoUpdate: boolean;
+  needsUpdate: boolean;
+  constructor() {
+    this.mapSize = new Vector2(512, 512);
+    this.bias = 0;
+    this.radius = 4;
+    this.camera = { fov: 50, aspect: 1, near: 0.5, far: 500, updateProjectionMatrix() {} };
+    this.map = null;
+    this.mapPass = null;
+    this.autoUpdate = true;
+    this.needsUpdate = true;
+  }
+  dispose() {}
+}
+
 export class PointLight extends Light {
   isPointLight: boolean;
   distance: number;
   decay: number;
+  shadow: PointLightShadow;
     get power() { return (this as any).intensity * 4 * Math.PI; }
   set power(v: number) { (this as any).intensity = v / (4 * Math.PI); }
   constructor(color: any = 0xffffff, intensity = 1, distance = 0, decay = 2) {
@@ -481,6 +530,7 @@ export class PointLight extends Light {
     this.isPointLight = true;
     this.distance = distance;
     this.decay = decay;
+    this.shadow = new PointLightShadow();
   }
 }
 
@@ -491,6 +541,7 @@ export class SpotLight extends Light {
   penumbra: number;
   decay: number;
   target: Object3D;
+  shadow: SpotLightShadow;
     get power() { return (this as any).intensity * 4 * Math.PI; }
   set power(v: number) { (this as any).intensity = v / (4 * Math.PI); }
   constructor(color: any = 0xffffff, intensity = 1, distance = 0, angle = Math.PI / 3, penumbra = 0, decay = 2) {
@@ -501,6 +552,7 @@ export class SpotLight extends Light {
     this.penumbra = penumbra;
     this.decay = decay;
     this.target = new Object3D();
+    this.shadow = new SpotLightShadow();
   }
 }
 

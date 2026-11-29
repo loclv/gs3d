@@ -162,6 +162,29 @@ try {
     check('no GL error with shadows', gl.getError() === gl.NO_ERROR);
   }
 
+  // --- point light shadows: castShadow on a PointLight must reach the cube-map path ---
+  {
+    const lamp = new THREE.PointLight(0xffffff, 30, 0, 2);
+    lamp.position.set(0, 4, 1);
+    lamp.castShadow = true;
+    lamp.shadow.mapSize.set(512, 512);
+    scene.add(lamp);
+    renderer.render(scene, camera);
+    const ptShadowPx = readFrame(gl, ${W}, ${H});
+    lamp.castShadow = false;
+    renderer.render(scene, camera);
+    const ptNoShadowPx = readFrame(gl, ${W}, ${H});
+    let diff = 0;
+    for (let i = 0; i < ptShadowPx.length; i += 4) {
+      if (Math.abs(ptShadowPx[i] - ptNoShadowPx[i]) + Math.abs(ptShadowPx[i+1] - ptNoShadowPx[i+1]) +
+          Math.abs(ptShadowPx[i+2] - ptNoShadowPx[i+2]) > 12) diff++;
+    }
+    check('point light shadow changes the frame', diff > 20, diff + ' px differ');
+    lamp.castShadow = true;
+    scene.remove(lamp);
+    check('no GL error with point shadow', gl.getError() === gl.NO_ERROR);
+  }
+
   // --- textures: a DataTexture must reach the shader ---
   {
     const td = new Uint8Array(8 * 8 * 4);

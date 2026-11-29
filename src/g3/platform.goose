@@ -118,10 +118,10 @@ struct ViewState {
     // point_shadow_view_proj[s*6 .. s*6+5] and the matching index/params.
     point_shadow_view_proj: Mat4[12],
     point_shadow_light_index: i32[2],
-    point_shadow_params: float4[2], // x enabled, y depth bias, z PCF radius in texels
+    point_shadow_params: float4[2], // x enabled, y world-space depth bias, z PCF radius in texels, w near*far/(far-near)
     spot_shadow_view_proj: Mat4[2],
     spot_shadow_light_index: i32[2],
-    spot_shadow_params: float4[2], // x enabled, y depth bias, z PCF radius in texels
+    spot_shadow_params: float4[2], // x enabled, y world-space depth bias, z PCF radius in texels, w near*far/(far-near)
     shadow_resolution: i32, // 256, 512, or 1024 square shadow maps
     post_process: i32, // bit 0 enables the FXAA output pass
     render_target: i32, // texture id to render into, -1 for the surface

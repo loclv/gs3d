@@ -148,13 +148,15 @@ export function collectLights(scene, camera) {
           result.lights.push({ kind: 'directional', direction: normalize3(delta), color: scaled,
             source: object, position, target });
         } else if (object.isPointLight) {
-          result.lights.push({ kind: 'point', position, color: scaled, range: object.distance || 0 });
+          result.lights.push({ kind: 'point', position, color: scaled, range: object.distance || 0,
+            source: object });
         } else if (object.isSpotLight) {
           const target = targetWorldPosition(object);
           const delta = [target[0] - position[0], target[1] - position[1], target[2] - position[2]];
           result.lights.push({ kind: 'spot', position, direction: normalize3(delta), color: scaled,
             range: object.distance || 0,
-            inner: Math.max(0.0001, object.angle * (1 - (object.penumbra ?? 0))), outer: object.angle });
+            inner: Math.max(0.0001, object.angle * (1 - (object.penumbra ?? 0))), outer: object.angle,
+            source: object });
         }
       }
     }
@@ -167,6 +169,19 @@ export function collectLights(scene, camera) {
 function shadowMapResolution(size) {
   const s = Math.max(size || 0, 0);
   return s >= 1024 ? 1024 : s >= 512 ? 512 : 256;
+}
+
+// Point/spot shadow maps share the engine's single shadow resolution and PCF
+// radius, so each shadow-casting punctual light pushes its mapSize/type the
+// same way the key light does; the last one wins.
+function applyPunctualShadowSettings(engine, shadow, renderer) {
+  if (typeof engine._g3_asset_shadow_resolution === 'function') {
+    const size = Math.max(shadow.mapSize?.x ?? 512, shadow.mapSize?.y ?? 512);
+    engine._g3_asset_shadow_resolution(shadowMapResolution(size));
+  }
+  if (typeof engine._g3_asset_shadow_filter_radius === 'function') {
+    engine._g3_asset_shadow_filter_radius(shadowFilterRadius(renderer?.shadowMap?.type));
+  }
 }
 
 function shadowFilterRadius(type) {
@@ -233,11 +248,17 @@ export function syncLights(engine, collected, renderer) {
       engine._g3_asset_light_directional(...light.direction, ...light.color);
     } else if (light.kind === 'point') {
       engine._g3_asset_light_point(...light.position, ...light.color, light.range);
-      if (shadow) engine._g3_asset_light_point_shadow(engineIndex, bias);
+      if (shadow) {
+        engine._g3_asset_light_point_shadow(engineIndex, bias);
+        applyPunctualShadowSettings(engine, shadow, renderer);
+      }
     } else {
       engine._g3_asset_light_spot(...light.position, ...light.direction, ...light.color,
         light.range, light.inner, light.outer);
-      if (shadow) engine._g3_asset_light_spot_shadow(engineIndex, bias);
+      if (shadow) {
+        engine._g3_asset_light_spot_shadow(engineIndex, bias);
+        applyPunctualShadowSettings(engine, shadow, renderer);
+      }
     }
     engineIndex += 1;
   }

@@ -348,7 +348,7 @@ async function run() {
       if (selection.status.startsWith('Selected ') && selection.previews > 0) break;
     }
     assert.ok(selection?.status.startsWith('Selected ') && selection.previews > 0,
-      'clicking the textured sample selects a mesh with material texture previews');
+      'clicking the textured sample selects a mesh with material texture previews: ' + JSON.stringify(selection));
     assert.notEqual(selection.inspection, 'Click a mesh to inspect its material.', 'mesh selection updates material inspection');
     const materialEnvironment = await page.evaluate(`(() => {
       const slider = document.querySelector('#environment-intensity');
@@ -467,6 +467,6 @@ async function run() {
 }
 
 run().catch(error => {
-  console.error(error.message);
+  console.error(error?.stack || error?.message || String(error));
   process.exitCode = 1;
 });

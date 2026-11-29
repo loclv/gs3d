@@ -218,7 +218,9 @@ fn set_point_light_shadows(light_index: i32, bias: f32) -> bool {
     ups[4] = float3 { 0.0, -1.0, 0.0 }; ups[5] = float3 { 0.0, -1.0, 0.0 };
     for i in 0..6 { g_view_state.point_shadow_view_proj[slot * 6 + i] = mat4_mul(projection, mat4_look_at(eye, eye + directions[i], ups[i])); }
     g_view_state.point_shadow_light_index[slot] = light_index;
-    g_view_state.point_shadow_params[slot] = float4 { 1.0, bias, g_shadow_filter_radius, 0.0 };
+    // params.w carries near*far/(far-near): the shader turns the world-space
+    // bias into a window-depth offset via bias*K/dist^2.
+    g_view_state.point_shadow_params[slot] = float4 { 1.0, bias, g_shadow_filter_radius, 0.01 * far / (far - 0.01) };
     return true;
 }
 
@@ -254,7 +256,7 @@ fn set_spot_light_shadows(light_index: i32, bias: f32) -> bool {
     let projection = mat4_perspective(2.0 * acos(light.color.w), 1.0, 0.01, far);
     g_view_state.spot_shadow_view_proj[slot] = mat4_mul(projection, mat4_look_at(eye, eye + dir, up));
     g_view_state.spot_shadow_light_index[slot] = light_index;
-    g_view_state.spot_shadow_params[slot] = float4 { 1.0, bias, g_shadow_filter_radius, 0.0 };
+    g_view_state.spot_shadow_params[slot] = float4 { 1.0, bias, g_shadow_filter_radius, 0.01 * far / (far - 0.01) };
     return true;
 }
 
