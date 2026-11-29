@@ -120,6 +120,28 @@ assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6
   assert.ok(!engine._g3_asset_node_valid(mm, gen, epoch), 'released node invalid');
 }
 
+// Bulk upload clamps to the shorter slice — extra node ids are ignored.
+{
+  const a = engine._g3_asset_node(-1, -1);
+  const b = engine._g3_asset_node(-1, -1);
+  const np = engine._malloc(8);
+  const mp = engine._malloc(64);
+  const hp = engine._malloc(32);
+  try {
+    new Int32Array(engine.HEAPU8.buffer, np, 2).set([a, b]);
+    new Float32Array(engine.HEAPU8.buffer, mp, 16)
+      .set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 3, 3, 1]);
+    const hd = new DataView(engine.HEAPU8.buffer, hp, 32);
+    hd.setUint32(0, np, true); hd.setBigUint64(4, 2n, true);
+    hd.setUint32(16, mp, true); hd.setBigUint64(20, 16n, true);
+    engine._g3_asset_matrix16_bulk(hp, hp + 16); // must not throw
+  } finally {
+    engine._free(np); engine._free(mp); engine._free(hp);
+  }
+  assert.deepEqual(readNodeWorld(engine, a).local.slice(12, 15), [3, 3, 3], 'bulk writes first node');
+  assert.deepEqual(readNodeWorld(engine, b).local.slice(12, 15), [0, 0, 0], 'bulk clamps to matrix count');
+}
+
 // (Mesh creation goes through the GL backend — g3p_* calls — even for the
 // begin/vertex/triangle path, so it cannot run headless; the browser
 // reference tests cover it.)
@@ -212,6 +234,9 @@ assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6
 engine._g3_asset_pick(0, 0, 1);
 assert.deepEqual(readNodeWorld(engine, child).world.slice(12, 15), [11, 2, 3],
   'world matrix composes parent chain after pick');
+assert.deepEqual(readNodeWorld(engine, grandchild).world.slice(12, 15), [15, 7, 9],
+  'world matrix composes three levels');
+assert.ok(Number.isInteger(engine._g3_asset_pick(0, 0, 1)), 'pick returns a node id');
 
 // --- physics world against the real wasm (exercises _sliceArg read-back) ---
 const world = new PhysicsWorld(engine);
@@ -422,6 +447,75 @@ pushed.resetForces();
 const pushedX = pushed.translation()[0];
 assert.ok(pushedX > -9.5, `force moved body (+${(pushedX + 10).toFixed(2)} m)`);
 
+// Raycast miss returns null; exclude also accepts a PhysicsBody handle.
+assert.equal(world.raycast([0, 50, 0], [0, 1, 0], { maxDist: 10 }), null,
+  'raycast into empty space returns null');
+{
+  const excl = world.raycast([0, 5, 0], [0, -1, 0], { maxDist: 10, exclude: ball });
+  assert.ok(excl && excl.distance > ballHit.distance, 'exclude accepts PhysicsBody handle');
+}
+
+// Zero gravity: a dynamic body hangs in place.
+world.setGravity(0, 0, 0);
+const floater = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [20, 3, 0],
+});
+for (let i = 0; i < 60; i++) world.step();
+{
+  const fy = floater.translation()[1];
+  assert.ok(Math.abs(fy - 3) < 0.05, `zero gravity floats (y=${fy.toFixed(3)})`);
+}
+world.setGravity(0, -9.81, 0);
+
+// linvel/angvel setters drive the sim.
+const slider = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [-20, 3, 0],
+});
+slider.setLinvel([0, 4, 0]);
+world.step();
+assert.ok(slider.translation()[1] > 3.05, 'setLinvel moves body');
+slider.setAngvel([0, 0, 2]);
+const rotZ0 = slider.rotation()[2];
+for (let i = 0; i < 30; i++) world.step();
+assert.ok(Math.abs(slider.rotation()[2] - rotZ0) > 0.1, 'setAngvel rotates body');
+
+// Two overlapping dynamic balls collide with each other, not just the floor.
+const duoA = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [-2, 4, -3],
+});
+const duoB = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [-1.4, 4, -3],
+});
+let duoContact = false;
+for (let i = 0; i < 120; i++) {
+  world.step();
+  duoContact = duoContact || world.contacts().some(
+    c => (c.a === duoA.id && c.b === duoB.id) || (c.a === duoB.id && c.b === duoA.id));
+}
+assert.ok(duoContact, 'ball-ball contact detected');
+
+// Teleporting a resting body away fires collisionStopped.
+const stopQ = new CollisionEventQueue();
+let stoppedCount = 0;
+ball.setTranslation([50, 10, 50]);
+for (let i = 0; i < 5; i++) {
+  world.step(stopQ);
+  stopQ.drainCollisionEvents((a, b, started) => { if (!started) stoppedCount++; });
+}
+assert.ok(stoppedCount > 0, `collisionStopped fired (${stoppedCount} pairs)`);
+
 // world.clear() empties the sim; bodies can still be created after.
 world.clear();
 assert.equal(world.contacts().length, 0, 'clear empties contacts');
@@ -434,5 +528,5 @@ const after = world.addBody({
 assert.ok(after.id >= 0, 'body creation survives clear');
 world.dispose();
 
-console.log('asset bridge E2E checks passed (nodes, materials, camera/lights/render-state, world compose, matrix16/bulk/element, physics gravity/collision/raycast/impulse/force/torque/water/sleep/kinematic/events)');
+console.log('asset bridge E2E checks passed (nodes, materials, camera/lights/render-state, world compose, matrix16/bulk/element/clamp, physics gravity/collision/raycast/impulse/force/torque/water/velocity/events/clear)');
 process.exit(0);
