@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { PhysicsWorld, RigidBodyDesc, ColliderDesc } from './physics.js';
+import { PhysicsWorld, RigidBodyDesc, ColliderDesc, CollisionEventQueue } from './physics.js';
 
 // gs3d/app.{js,wasm} are build artifacts (./build_web.sh --gs3d) — skip
 // cleanly when they have not been built, like the reference wasm test.
@@ -106,8 +106,30 @@ try {
 assert.deepEqual(readNodeWorld(engine, child).local.slice(12, 15), [1, 2, 3], 'bulk local[0]');
 assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6], 'bulk local[1]');
 
-// (Mesh upload goes through the GL backend — g3p_* calls — so it cannot run
-// headless; the browser reference tests cover it.)
+// (Mesh creation goes through the GL backend — g3p_* calls — even for the
+// begin/vertex/triangle path, so it cannot run headless; the browser
+// reference tests cover it.)
+
+// --- material + node material binding ---
+{
+  const mat = engine._g3_asset_material(1, 0, 0, 1, -1, 0, 0.5, 0.5, 0.5,
+    -1, -1, 1, -1, 1, 0, 0, 0, -1, 0, 0, 1.5);
+  assert.ok(mat >= 0, 'material created');
+  const matGen = engine._g3_asset_material_generation(mat);
+  assert.ok(engine._g3_asset_material_valid(mat, matGen), 'material handle valid');
+  engine._g3_asset_node_material(child, mat);
+}
+
+// --- node lifecycle (on a scratch node — child/grandchild stay live) ---
+{
+  const epoch = engine._g3_asset_scene_epoch();
+  assert.ok(Number.isInteger(epoch), 'scene epoch readable');
+  const scratch = engine._g3_asset_node(-1, -1);
+  const gen = engine._g3_asset_node_generation(scratch);
+  assert.ok(engine._g3_asset_node_valid(scratch, gen, epoch), 'scratch node handle valid');
+  assert.ok(engine._g3_asset_node_release(scratch, gen, epoch), 'node release');
+  assert.ok(!engine._g3_asset_node_valid(scratch, gen, epoch), 'released node invalid');
+}
 
 // World matrices compose in node_update_worlds(), which runs during the
 // render/pick pass — trigger it once via a screen pick (no GL needed).
@@ -146,7 +168,49 @@ for (let i = 0; i < 240; i++) world.step();
 const restY = ball.translation()[1];
 assert.ok(restY > 0.4 && restY < 1.2, `ball rests on floor (y=${restY.toFixed(3)})`);
 assert.ok(world.contacts().length > 0, 'contact reported after landing');
+
+// Raycast straight down through the resting ball onto the floor.
+const hit = world.raycast([0, 5, 0], [0, -1, 0], { maxDist: 10 });
+assert.ok(hit, 'raycast hits something');
+assert.ok(hit.distance > 3.5 && hit.distance < 5, `raycast distance ${hit.distance}`);
+
+// Sleep/wake round-trip on the still-falling first body.
+body.sleep();
+assert.ok(body.isSleeping(), 'body asleep after sleep()');
+body.wakeUp();
+assert.ok(!body.isSleeping(), 'body awake after wakeUp()');
+
+// Kinematic position body follows setNextKinematicTranslation, no gravity.
+const kin = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.kinematicPositionBased(),
+  collider: ColliderDesc.cuboid(0.25, 0.25, 0.25),
+  position: [5, 5, 0],
+});
+// Position-based kinematics consume setNextKinematicTranslation every
+// step (Rapier semantics) — drive it like a game loop would.
+for (let i = 0; i < 30; i++) {
+  kin.setNextKinematicTranslation([5, 4 - i * 0.05, 0]);
+  world.step();
+}
+const kinY = kin.translation()[1];
+assert.ok(kinY > 2.0 && kinY < 3.0, `kinematic body tracked target (y=${kinY.toFixed(3)})`);
+
+// CollisionEventQueue reports started pairs on a fresh drop.
+const queue = new CollisionEventQueue();
+let startedCount = 0;
+const drop = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [2, 6, 0],
+});
+for (let i = 0; i < 200; i++) {
+  world.step(queue);
+  queue.drainCollisionEvents((a, b, started) => { if (started) startedCount++; });
+}
+assert.ok(startedCount > 0, `collisionStarted fired (${startedCount} pairs)`);
 world.dispose();
 
-console.log('asset bridge E2E checks passed (nodes, world compose, matrix16, matrix16_bulk, physics gravity + collision)');
+console.log('asset bridge E2E checks passed (nodes, materials, world compose, matrix16/bulk, physics gravity/collision/raycast/sleep/kinematic/events)');
 process.exit(0);
