@@ -336,18 +336,35 @@ async function run() {
       [0, 0], [35, 0], [-35, 0], [0, 35], [0, -35], [70, 25], [-70, 25],
       [35, 55], [-35, 55], [70, -25], [-70, -25], [0, 70], [0, -70],
     ];
-    let selection = null;
-    for (const [dx, dy] of clickOffsets) {
-      const x = canvasPoint.x + dx;
-      const y = canvasPoint.y + dy;
+    const clickAt = async (x, y) => {
       await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
       await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
-      selection = await page.evaluate(`(() => ({ status: document.querySelector('#status').textContent,
+      return page.evaluate(`(() => ({ status: document.querySelector('#status').textContent,
         inspection: document.querySelector('#inspection').textContent,
         previews: document.querySelector('#texture-previews').childElementCount }))()`);
-      if (selection.status.startsWith('Selected ') && selection.previews > 0) break;
+    };
+    const picked = s => s?.status.startsWith('Selected ') && s.previews > 0;
+    let selection = null;
+    for (const [dx, dy] of clickOffsets) {
+      selection = await clickAt(canvasPoint.x + dx, canvasPoint.y + dy);
+      if (picked(selection)) break;
     }
-    assert.ok(selection?.status.startsWith('Selected ') && selection.previews > 0,
+    // The gesture sequence above can leave the turntable anywhere on screen;
+    // sweep a coarse grid before giving up so the check is not position-luck.
+    if (!picked(selection)) {
+      const rect = await page.evaluate(`(() => {
+        const r = document.querySelector('#canvas').getBoundingClientRect();
+        return { left: r.left, top: r.top, width: r.width, height: r.height };
+      })()`);
+      outer:
+      for (let gy = 0.2; gy <= 0.801; gy += 0.1) {
+        for (let gx = 0.1; gx <= 0.901; gx += 0.1) {
+          selection = await clickAt(rect.left + rect.width * gx, rect.top + rect.height * gy);
+          if (picked(selection)) break outer;
+        }
+      }
+    }
+    assert.ok(picked(selection),
       'clicking the textured sample selects a mesh with material texture previews: ' + JSON.stringify(selection));
     assert.notEqual(selection.inspection, 'Click a mesh to inspect its material.', 'mesh selection updates material inspection');
     const materialEnvironment = await page.evaluate(`(() => {
