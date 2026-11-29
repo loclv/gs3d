@@ -127,11 +127,10 @@ caustic-volume/
 
 ## Development
 
-The two HTML files need nothing to run. The optional tests use [Playwright](https://playwright.dev) to open each version in headless Chromium on software WebGL, render several views to `shots/`, and fail on shader or page errors. `npm install` also fetches the same three.js release for the sandbox, and the tests serve the repository root locally — including `web/gs3d/` — so they run offline.
+The two HTML files need nothing to run. The optional tests use [rustwright](https://github.com/Skyvern-AI/rustwright) — Playwright's API on a Rust CDP engine, with no Node driver — to open each version in headless Chromium on software WebGL, render several views to `shots/`, and fail on shader or page errors. `npm install` also fetches the same three.js release for the sandbox, and the tests serve the repository root locally — including `web/gs3d/` — so they run offline. rustwright finds a Chrome/Chromium on its own; set `CHROME`/`RUSTWRIGHT_CHROMIUM` if none is found.
 
 ```bash
 npm install
-npx playwright install chromium
 npm test                  # lite: GPU path (software WebGL)
 npm run test:cpu          # lite: CPU fallback
 npm run test:sandbox      # sandbox (slow on software rendering)

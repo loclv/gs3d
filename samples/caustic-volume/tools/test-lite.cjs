@@ -2,10 +2,15 @@
 // saves screenshots, and reports the renderer, frame rate and any console errors.
 //   node tools/test-lite.cjs [file] [--cpu] [--nogl] [--mobile] [--perf] [--out=dir] [--w=960] [--h=540] [--three=dir]
 //   --cpu     force the CPU fallback          --nogl   launch with WebGL disabled (automatic fallback)
-//   --mobile  phone-sized touch viewport      --perf   let the resolution adapt and print fps for 16 s
+//   --mobile  phone-sized viewport (window size only — rustwright has no touch/device metrics)
+//   --perf    let the resolution adapt and print fps for 16 s
 //   --three   serve three.js from a local copy (e.g. node_modules/three) instead of the CDN
 //   --only=a,b  just these views
-const path = require('path'); const fs = require('fs'); const http = require('http'); const { chromium } = require('playwright');
+//
+// Browser automation is rustwright (Playwright's API on a Rust CDP engine);
+// tools/browser.cjs covers the API pieces it does not bridge yet.
+const path = require('path'); const fs = require('fs');
+const { startServer, launch, waitFor, sleep, pageLogs } = require('./browser.cjs');
 const arg = (k, d) => { const a = process.argv.find((s) => s.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
 const file = path.resolve(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(__dirname, '..', 'lite', 'index.html'));
 const cpu = process.argv.includes('--cpu'), perf = process.argv.includes('--perf');
@@ -21,57 +26,47 @@ const VIEWS = [
 ];
 (async () => {
   const nogl = process.argv.includes('--nogl'), mobile = process.argv.includes('--mobile');
-  const b = await chromium.launch({ headless: true, args: nogl ? ['--disable-3d-apis'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const p = await b.newPage(mobile ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true } : { viewport: { width: W, height: H } });
-  if (THREE_DIR) await p.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, (route) => {
-    const rel = route.request().url().replace(/^.*\/npm\/three@[^/]+\//, '');
-    route.fulfill({ path: path.join(path.resolve(THREE_DIR), rel), contentType: 'text/javascript' });
+  const { browser, page: p } = await launch({
+    args: nogl ? ['--disable-3d-apis'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    width: mobile ? 390 : W, height: mobile ? 844 : H,
   });
-  const logs = []; p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.type() + ': ' + m.text()); });
-  p.on('pageerror', (e) => logs.push('pageerror: ' + e));
   // The page imports the gs3d engine from the folder above this one, so serve
   // that folder over HTTP: modules and the engine's Wasm need a real origin.
+  // With --three the server also rewrites the CDN importmap to local files.
   const root = path.resolve(__dirname, '..', '..', '..');
-  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
-    '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
-  const server = http.createServer((req, res) => {
-    const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '');
-    const target = path.join(root, rel);
-    if (!target.startsWith(root) || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
-      res.writeHead(404); res.end('not found'); return;
+  const server = await startServer(root, { threeDir: THREE_DIR || null });
+  try {
+    const url = server.url(path.relative(root, file)) + (cpu ? '?cpu' : '');
+    await p.goto(url);
+    await waitFor(p, () => window.lite && window.lite.R, { timeout: 120000 });
+    await sleep(1500);
+    console.log('renderer:', await p.evaluate(() => window.lite.R.name));
+    if (perf) {
+      for (let i = 0; i < 8; i++) { await sleep(2000); console.log(await p.evaluate(() => document.getElementById('stats').textContent)); }
+    } else {
+      // fixed resolution for comparable shots
+      await p.evaluate((c) => { const L = window.lite; L.R.minScale = L.R.maxScale = L.state.scale = c ? 0.5 : 1; }, cpu);
+      for (const v of VIEWS.filter((v) => !ONLY || ONLY.split(',').includes(v.n))) {
+        await p.evaluate((v) => {
+          const L = window.lite, set = (id, x) => { const el = document.getElementById(id); el.value = x; el.dispatchEvent(new Event('input')); };
+          L.R.setView(v.yaw ?? 0.62, v.pitch ?? 0.34, v.dist ?? 6.4);
+          set('elev', v.elev ?? 50); set('az', v.az ?? 225); set('waves', v.waves ?? 1); set('turb', v.turb ?? 0.5);
+          L.setLamp(!!v.lamp);
+          if (L.DUCK) {
+            L.DUCK.on = v.duck !== false; document.getElementById('duck').checked = L.DUCK.on;
+            if (Array.isArray(v.duck)) Object.assign(L.DUCK, { x: v.duck[0], z: v.duck[1] });
+          }
+          if (v.ripples) { L.addRipple(-0.6, 0.1, 8); L.addRipple(0.7, -0.3, 8); }
+        }, v);
+        await sleep(v.wait ?? (v.ripples ? 1600 : 1200));
+        await p.screenshot({ path: `${OUT}/${v.n}.png`, timeout: 180000 });
+        console.log('shot', v.n);
+      }
     }
-    res.writeHead(200, { 'content-type': mime[path.extname(target)] || 'application/octet-stream' });
-    fs.createReadStream(target).pipe(res);
-  });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const url = `http://127.0.0.1:${server.address().port}/${path.relative(root, file).split(path.sep).join('/')}`;
-  await p.goto(url + (cpu ? '?cpu' : ''));
-  await p.waitForFunction(() => window.lite && window.lite.R, null, { timeout: 120000 });
-  await p.waitForTimeout(1500);
-  console.log('renderer:', await p.evaluate(() => window.lite.R.name));
-  if (perf) {
-    for (let i = 0; i < 8; i++) { await p.waitForTimeout(2000); console.log(await p.evaluate(() => document.getElementById('stats').textContent)); }
-  } else {
-    // fixed resolution for comparable shots
-    await p.evaluate((c) => { const L = window.lite; L.R.minScale = L.R.maxScale = L.state.scale = c ? 0.5 : 1; }, cpu);
-    for (const v of VIEWS.filter((v) => !ONLY || ONLY.split(',').includes(v.n))) {
-      await p.evaluate((v) => {
-        const L = window.lite, set = (id, x) => { const el = document.getElementById(id); el.value = x; el.dispatchEvent(new Event('input')); };
-        L.R.setView(v.yaw ?? 0.62, v.pitch ?? 0.34, v.dist ?? 6.4);
-        set('elev', v.elev ?? 50); set('az', v.az ?? 225); set('waves', v.waves ?? 1); set('turb', v.turb ?? 0.5);
-        L.setLamp(!!v.lamp);
-        if (L.DUCK) {
-          L.DUCK.on = v.duck !== false; document.getElementById('duck').checked = L.DUCK.on;
-          if (Array.isArray(v.duck)) Object.assign(L.DUCK, { x: v.duck[0], z: v.duck[1] });
-        }
-        if (v.ripples) { L.addRipple(-0.6, 0.1, 8); L.addRipple(0.7, -0.3, 8); }
-      }, v);
-      await p.waitForTimeout(v.wait ?? (v.ripples ? 1600 : 1200));
-      await p.screenshot({ path: `${OUT}/${v.n}.png`, timeout: 180000 });
-      console.log('shot', v.n);
-    }
+    const logs = await pageLogs(p);
+    console.log(logs.filter((l) => l.startsWith('error') || l.startsWith('warning') || l.startsWith('pageerror')).slice(0, 8).join('\n') || 'no console errors');
+  } finally {
+    await server.close();
+    await browser.close();
   }
-  console.log(logs.length ? logs.slice(0, 8).join('\n') : 'no console errors');
-  await b.close();
-  server.close();
 })();

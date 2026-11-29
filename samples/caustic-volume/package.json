@@ -23,10 +23,10 @@
   "dependencies": {
     "gs3d": "file:../../web"
   },
-  "devDependencies": {
-    "playwright": "^1.56.0"
-  },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "rustwright": "^0.3.0"
   }
 }
