@@ -143,6 +143,8 @@ assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6
     60, 1.5, 0, 10, 0.1, 100);
   assert.ok(cam >= 0, 'camera added');
   assert.ok(engine._g3_asset_camera_select(cam), 'camera selected');
+  const cam2 = engine._g3_asset_camera_add_current();
+  assert.ok(cam2 >= 0, 'camera_add_current snapshots active camera');
   const set = engine._g3_asset_lights_begin();
   assert.ok(set >= 0, 'light set begun');
   assert.ok(engine._g3_asset_light_directional(0, -1, 0, 1, 1, 1), 'directional light');
@@ -165,6 +167,7 @@ assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6
   engine._g3_asset_fxaa(1);
   assert.ok(engine._g3_asset_environment_lighting(0.2, 0.5, 1.0, 0.1, 0.1, 0.15, 1.0), 'environment lighting');
   assert.ok(engine._g3_asset_environment_rotation(0.75), 'environment rotation');
+  engine._g3_asset_environment_map(-1, 1.0); // clears the env-map slot
   assert.ok(engine._g3_asset_shadow_resolution(1024), 'shadow resolution');
   assert.ok(engine._g3_asset_shadow_filter_radius(2), 'shadow filter radius');
 }
@@ -186,6 +189,9 @@ assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6
   assert.ok(engine._g3_asset_material_clearcoat(m, 0.5, 0.3, -1, -1, -1, 0.5), 'clearcoat');
   assert.ok(engine._g3_asset_material_sheen(m, 1, 0.5, 0.2, 0.4, -1, -1), 'sheen');
   assert.ok(engine._g3_asset_material_anisotropy(m, 0.7, 0.3, -1), 'anisotropy');
+  assert.ok(engine._g3_asset_material_lut(m, -1), 'lut slot cleared');
+  assert.ok(engine._g3_asset_material_set_shader(m, -1), 'shader slot cleared');
+  assert.ok(!engine._g3_asset_material_set_shader(m, 9999), 'unknown shader rejected');
   assert.ok(engine._g3_asset_release_material(m, gen), 'material release');
   assert.ok(!engine._g3_asset_material_valid(m, gen), 'released material invalid');
 }
@@ -354,6 +360,35 @@ assert.equal(world.timestep, 1 / 120, 'timestep set');
 world.step();
 world.setTimestep(1 / 60);
 
+// Direct collider constructor + node->body transform sync.
+const capNode = engine._g3_asset_node(-1, -1);
+engine._g3_asset_matrix16(capNode,
+  1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -6, 5, 0, 1);
+const capId = world.addCapsule(capNode, 0.5, 0.3, 1); // mass 0 would be fixed
+assert.ok(capId >= 0, 'capsule body created');
+const cap = world.getBody(capId);
+cap.setTranslation([-6, 5, 0]); // node pose may not be composed headless
+for (let i = 0; i < 30; i++) world.step();
+const capY = cap.translation()[1];
+assert.ok(capY < 4.5 && capY > 0.4, `capsule falls under gravity (y=${capY.toFixed(3)})`);
+
+const syncNode = engine._g3_asset_node(-1, -1);
+const syncer = world.addBody({
+  node: syncNode,
+  body: RigidBodyDesc.fixed(),
+  collider: ColliderDesc.ball(0.4),
+});
+// Move the node, force world-matrix composition, then pull the pose back.
+engine._g3_asset_matrix16(syncNode,
+  1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 7, 1, 2, 1);
+engine._g3_asset_pick(0, 0, 1);
+world.syncFromNode(syncer);
+{
+  const st = syncer.translation();
+  assert.ok(Math.abs(st[0] - 7) < 1e-3 && Math.abs(st[1] - 1) < 1e-3 && Math.abs(st[2] - 2) < 1e-3,
+    `syncFromNode picks up node pose (${st})`);
+}
+
 // Impulse kicks a resting body upward; excluded raycast skips it.
 const kicker = world.addBody({
   node: engine._g3_asset_node(-1, -1),
@@ -387,6 +422,16 @@ pushed.resetForces();
 const pushedX = pushed.translation()[0];
 assert.ok(pushedX > -9.5, `force moved body (+${(pushedX + 10).toFixed(2)} m)`);
 
+// world.clear() empties the sim; bodies can still be created after.
+world.clear();
+assert.equal(world.contacts().length, 0, 'clear empties contacts');
+const after = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [0, 5, 0],
+});
+assert.ok(after.id >= 0, 'body creation survives clear');
 world.dispose();
 
 console.log('asset bridge E2E checks passed (nodes, materials, camera/lights/render-state, world compose, matrix16/bulk/element, physics gravity/collision/raycast/impulse/force/torque/water/sleep/kinematic/events)');

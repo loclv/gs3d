@@ -304,9 +304,13 @@ export class PhysicsWorld {
 
   // Shared vec3 read-back: the export writes into the scratch buffer via
   // the slice header; a false return means unknown/stale body.
+  // Accepts a body id or a PhysicsBody handle everywhere a body is taken.
+  _bodyId(body) { return body instanceof PhysicsBody ? body.id : body; }
+
   _readVec3(exportName, body) {
     requireExport(this.engine, exportName);
-    return this._vec3OrThrow(this.engine[exportName](body, this._sliceArg()), body);
+    const id = this._bodyId(body);
+    return this._vec3OrThrow(this.engine[exportName](id, this._sliceArg()), id);
   }
 
   _vec3OrThrow(ok, body) {
@@ -318,8 +322,9 @@ export class PhysicsWorld {
   // translate a false return into AssetError.
   _setVec3(exportName, body, value, argName, error) {
     requireExport(this.engine, exportName);
+    const id = this._bodyId(body);
     const [x, y, z] = vec3(value, argName);
-    if (!this.engine[exportName](body, x, y, z)) throw new AssetError('INVALID', error);
+    if (!this.engine[exportName](id, x, y, z)) throw new AssetError('INVALID', error);
   }
 
   // Shared body.setX(bool) path for exports returning success/failure;
@@ -327,13 +332,14 @@ export class PhysicsWorld {
   // are forwarded after the body id.
   _callBody(exportName, body, error, ...args) {
     requireExport(this.engine, exportName);
-    if (!this.engine[exportName](body, ...args)) throw new AssetError('INVALID', error);
+    const id = this._bodyId(body);
+    if (!this.engine[exportName](id, ...args)) throw new AssetError('INVALID', error);
   }
 
   // Shared getter path for scalar/vector body exports.
   _getBody(exportName, body) {
     requireExport(this.engine, exportName);
-    return this.engine[exportName](body);
+    return this.engine[exportName](this._bodyId(body));
   }
 
   // Shared add*Body path for the shape exports, which return -1 on
@@ -497,7 +503,7 @@ export class PhysicsWorld {
     queue._push(started, stopped);
   }
 
-  isDynamic(body) { return !!this.engine._g3_phys_body_dynamic(body); }
+  isDynamic(body) { return !!this.engine._g3_phys_body_dynamic(this._bodyId(body)); }
   mass(body) { return this._getBody('_g3_phys_body_mass', body); }
   isSleeping(body) { return !!this._getBody('_g3_phys_body_is_sleeping', body); }
   isKinematic(body) { return !!this._getBody('_g3_phys_body_kinematic', body); }
@@ -536,7 +542,8 @@ export class PhysicsWorld {
   applyImpulseAtPoint(body, impulse, point) {
     const [jx, jy, jz] = vec3(impulse, 'impulse');
     const [px, py, pz] = vec3(point, 'point');
-    if (!this.engine._g3_phys_body_apply_impulse_at(body, jx, jy, jz, px, py, pz)) {
+    const id = this._bodyId(body);
+    if (!this.engine._g3_phys_body_apply_impulse_at(id, jx, jy, jz, px, py, pz)) {
       throw new AssetError('INVALID', `Cannot impulse body ${body} (unknown or fixed)`);
     }
   }
