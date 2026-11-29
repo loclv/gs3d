@@ -14,7 +14,8 @@
     "build:sample": "node --experimental-strip-types ./viewer/generate_sample.ts",
     "test:model-authoring": "node --experimental-strip-types ./test_model_authoring.ts",
     "test:browser": "../build_web.sh --reference-checks && ../build_web.sh --animation-benchmark && node ./test_browser_reference.mjs",
-    "prepublishOnly": "npm test && node ./check_publish_metadata.mjs"
+    "prepublishOnly": "npm test && node ./check_publish_metadata.mjs",
+    "test:three-browser": "node ./test_browser_three.mjs"
   },
   "exports": {
     ".": {
@@ -65,6 +66,7 @@
   ],
   "sideEffects": false,
   "devDependencies": {
+    "rustwright": "^0.3.0",
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2"
   }

@@ -22,6 +22,13 @@ raw CDP over WebSocket to a headless Chrome it launches itself (no test
 framework), comparing `web/src/three` against `web/three.js`. Extend it when
 the facade and the bundled build diverge.
 
+`web/test_browser_three.mjs` (`npm run test:three-browser`) is the real-browser
+E2E for the facade: rustwright + SwiftShader renders an actual scene through
+`web/three.js` → `web/gs3d/app.wasm` and asserts on framebuffer pixels. Use it
+when a change needs real WebGL — the mock-engine suite can't catch render-path
+bugs. Self-contained (own HTTP server + inline page + log collector); needs
+`./build_web.sh --gs3d` and `npm run build:three` first.
+
 ## 2. Browser sample checks — `samples/caustic-volume/tools/`
 
 `test-lite.cjs`, `test-sandbox.cjs`, `dbg-lite.cjs` render the demos on
