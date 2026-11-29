@@ -194,6 +194,18 @@ assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6
   assert.ok(engine._g3_asset_shadow_filter_radius(2), 'shadow filter radius');
 }
 
+// Nested light sets: releasing the inner set restores the outer one.
+{
+  const outer = engine._g3_asset_lights_begin();
+  assert.ok(engine._g3_asset_light_directional(0, -1, 0, 1, 1, 1), 'outer directional');
+  const inner = engine._g3_asset_lights_begin();
+  assert.notEqual(inner, outer, 'nested light set gets its own id');
+  assert.ok(engine._g3_asset_light_point(5, 5, 5, 1, 0, 0, 10), 'inner point light');
+  assert.ok(engine._g3_asset_lights_release(inner), 'inner set released');
+  assert.equal(engine._g3_asset_lights_active(), outer, 'outer set restored as active');
+  engine._g3_asset_lights_clear();
+}
+
 // --- material extensions on the material created above ---
 {
   // Re-create a material handle for the extension calls (mat id from before

@@ -2019,6 +2019,41 @@ function buildTestGLB() {
   for (const p of ip) {
     assert.ok(hasTranslation(bulkCalls[0].mats, p), `instance matrix carries translation ${p}`);
   }
+
+  // Dirty tracking: a clean re-render uploads nothing.
+  const camera = new THREE.PerspectiveCamera();
+  let singleUploads = 0;
+  engine._g3_asset_matrix16 = () => { singleUploads++; };
+  bulkCalls.length = 0;
+  renderer.render(scene, camera);
+  assert.equal(bulkCalls.length + singleUploads, 0, 'clean re-render uploads nothing');
+
+  // Below the bulk threshold (n < 3 changed nodes) stays per-node.
+  scene.children[0].position.x = 9;
+  bulkCalls.length = 0; singleUploads = 0;
+  renderer.render(scene, camera);
+  assert.equal(singleUploads, 1, 'one moved node uses matrix16');
+  assert.equal(bulkCalls.length, 0, 'below threshold stays per-node');
+
+  // Three moved nodes flip back to the bulk flush (children[0] needs a new
+  // value too — it was already synced at x=9).
+  scene.children[0].position.set(10, 5, 0);
+  scene.children[1].position.x = 8;
+  scene.children[2].position.y = 7;
+  bulkCalls.length = 0; singleUploads = 0;
+  renderer.render(scene, camera);
+  assert.equal(bulkCalls.length, 1, 'three moved nodes take bulk flush');
+  assert.equal(singleUploads, 0, 'bulk path skips per-node uploads');
+  assert.equal(bulkCalls[0].ids.length, 3, 'bulk covers exactly the moved nodes');
+
+  // InstancedMesh update ranges sync only the covered instances.
+  inst.instanceMatrix.addUpdateRange(0, 1);
+  inst.setMatrixAt(0, new THREE.Matrix4().makeTranslation(42, 0, 0));
+  bulkCalls.length = 0; singleUploads = 0;
+  renderer.render(scene, camera);
+  assert.equal(bulkCalls.length, 1, 'ranged instance update makes one bulk call');
+  assert.equal(bulkCalls[0].ids.length, 1, 'only the ranged instance re-syncs');
+  assert.ok(hasTranslation(bulkCalls[0].mats, [42, 0, 0]), 'ranged matrix carries new translation');
 }
 
 {
