@@ -33,10 +33,11 @@ import { AssetError } from './assets.js';
 
 const SCRATCH_FLOATS = 12;
 
-// Goose slice parameters lower to a pointer to a 16-byte header in wasm
-// memory: { float* data @0, i64 len @8 } (sl_f32 in the generated C). The
-// wasm export takes the header address as a single i32 — passing
-// (ptr, len) as separate arguments reads garbage and crashes.
+// Goose slice parameters lower to a pointer to a packed 12-byte header in
+// wasm memory: { T* data @0, i64 len @4 } — the wasm reads len at offset 4,
+// NOT the C struct's offset 8 (see the g3-wasm-asset-bridge skill). The
+// wasm export takes the header address as a single i32 per slice argument —
+// passing (ptr, len) as separate arguments reads garbage and crashes.
 const SLICE_HEADER_BYTES = 16;
 
 // Rapier RigidBodyType ordering.

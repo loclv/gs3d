@@ -11,10 +11,10 @@ function mockEngine() {
   const bytes = new Uint8Array(buffer);
   let nextPtr = 256;
   // Decode the sl_f32 header the way the wasm export does: data ptr at
-  // offset 0, i64 length at offset 8.
+  // offset 0, packed i64 length at offset 4 (not the C struct's offset 8).
   const sliceTarget = header => {
     const dv = new DataView(buffer, header, 16);
-    return { ptr: dv.getUint32(0, true), len: Number(dv.getBigUint64(8, true)) };
+    return { ptr: dv.getUint32(0, true), len: Number(dv.getBigUint64(4, true)) };
   };
   // Contact pairs the mock reports; tests can swap the list between steps.
   let contactList = [{ a: 1, b: 2, n: [0, 1, 0], p: [0.1, 0.2, 0.3], pen: 0.05 }];

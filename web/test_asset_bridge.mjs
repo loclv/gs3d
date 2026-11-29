@@ -1,0 +1,152 @@
+// Headless E2E for the JS <-> Goose/wasm bridge: instantiates the real
+// gs3d engine bundle (gs3d/app.wasm) in Node with minimal DOM stubs and
+// exercises the asset and physics exports end to end. No GL is needed —
+// g3_host_start fails at context creation but goose_init still runs, which
+// is all these paths require. Run after ./build_web.sh --gs3d.
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { PhysicsWorld, RigidBodyDesc, ColliderDesc } from './physics.js';
+
+// gs3d/app.{js,wasm} are build artifacts (./build_web.sh --gs3d) — skip
+// cleanly when they have not been built, like the reference wasm test.
+if (!existsSync(new URL('./gs3d/app.wasm', import.meta.url)) ||
+    !existsSync(new URL('./gs3d/app.js', import.meta.url))) {
+  console.log('asset bridge E2E skipped (run ./build_web.sh --gs3d first)');
+  process.exit(0);
+}
+
+// --- DOM stubs: enough for createGoose3D to instantiate the module ---
+const fakeCanvas = {
+  getContext: () => null, style: {}, width: 64, height: 64,
+  addEventListener() {}, removeEventListener() {},
+  getBoundingClientRect: () => ({ left: 0, top: 0, width: 64, height: 64 }),
+};
+globalThis.window = globalThis;
+globalThis.document = {
+  createElement: tag => tag === 'canvas' ? fakeCanvas : { style: {}, getContext: () => null },
+  createElementNS: () => ({ style: {} }),
+  querySelector: () => fakeCanvas,
+  querySelectorAll: () => [],
+  getElementById: () => null,
+  body: { appendChild() {}, removeChild() {} },
+  addEventListener() {}, removeEventListener() {},
+  documentElement: { style: {} },
+};
+globalThis.self = globalThis;
+
+const { default: createGoose3D } = await import('./gs3d/app.js');
+const wasmBinary = await readFile(new URL('./gs3d/app.wasm', import.meta.url));
+const engine = await createGoose3D({
+  instantiateWasm: (imports, done) =>
+    WebAssembly.instantiate(wasmBinary, imports)
+      .then(instance => { done(instance.instance); return instance.instance; }),
+});
+
+// goose_init runs inside g3_host_start before the GL surface is created;
+// the GL failure is expected headless — what matters is that exported
+// functions stop panicking with "goose_init must be called".
+try { engine._g3_host_start(64, 64); } catch { /* no WebGL2 in Node */ }
+
+// --- packed slice header: {u32 data @0, u64 len @4}, one ptr per slice arg
+const SLICE_HEADER_BYTES = 16;
+function writeSliceHeader(engine, headerPtr, dataPtr, len) {
+  const dv = new DataView(engine.HEAPU8.buffer, headerPtr, SLICE_HEADER_BYTES);
+  dv.setUint32(0, dataPtr, true);
+  dv.setBigUint64(4, BigInt(len), true);
+  return headerPtr;
+}
+function readNodeWorld(engine, id) {
+  const outPtr = engine._malloc(32 * 4);
+  const header = engine._malloc(SLICE_HEADER_BYTES);
+  try {
+    writeSliceHeader(engine, header, outPtr, 32);
+    assert.ok(engine._g3_asset_node_world(id, header), `node_world(${id})`);
+    const m = new Float32Array(engine.HEAPF32.buffer, outPtr, 32);
+    return { world: Array.from(m.slice(0, 16)), local: Array.from(m.slice(16, 32)) };
+  } finally {
+    engine._free(outPtr);
+    engine._free(header);
+  }
+}
+
+// --- nodes + single matrix upload ---
+const parent = engine._g3_asset_node(-1, -1);
+const child = engine._g3_asset_node(-1, parent);
+assert.ok(parent >= 0 && child >= 0, 'asset nodes created');
+assert.equal(engine._g3_asset_node_parent(child), parent, 'child parent link');
+
+engine._g3_asset_matrix16(parent,
+  1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 0, 0, 1);
+{
+  const { local } = readNodeWorld(engine, parent);
+  assert.deepEqual(local.slice(12, 15), [10, 0, 0], 'matrix16 local translation');
+}
+
+// --- bulk matrix upload: the regression test for the collapsed-scene bug.
+// Two slice args -> two header pointers, packed {data@0, len@4} layout.
+const grandchild = engine._g3_asset_node(-1, child);
+const nodeIds = [child, grandchild];
+const nodeCount = nodeIds.length;
+const nPtr = engine._malloc(nodeCount * 4);
+const mPtr = engine._malloc(nodeCount * 64);
+const hdrPtr = engine._malloc(32);
+try {
+  new Int32Array(engine.HEAPU8.buffer, nPtr, nodeCount).set(nodeIds);
+  const mats = new Float32Array(engine.HEAPU8.buffer, mPtr, nodeCount * 16);
+  mats.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1], 0);
+  mats.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4, 5, 6, 1], 16);
+  const hd = new DataView(engine.HEAPU8.buffer, hdrPtr, 32);
+  hd.setUint32(0, nPtr, true); hd.setBigUint64(4, BigInt(nodeCount), true);
+  hd.setUint32(16, mPtr, true); hd.setBigUint64(20, BigInt(nodeCount * 16), true);
+  engine._g3_asset_matrix16_bulk(hdrPtr, hdrPtr + 16); // must not throw
+} finally {
+  engine._free(nPtr); engine._free(mPtr); engine._free(hdrPtr);
+}
+assert.deepEqual(readNodeWorld(engine, child).local.slice(12, 15), [1, 2, 3], 'bulk local[0]');
+assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6], 'bulk local[1]');
+
+// (Mesh upload goes through the GL backend — g3p_* calls — so it cannot run
+// headless; the browser reference tests cover it.)
+
+// World matrices compose in node_update_worlds(), which runs during the
+// render/pick pass — trigger it once via a screen pick (no GL needed).
+engine._g3_asset_pick(0, 0, 1);
+assert.deepEqual(readNodeWorld(engine, child).world.slice(12, 15), [11, 2, 3],
+  'world matrix composes parent chain after pick');
+
+// --- physics world against the real wasm (exercises _sliceArg read-back) ---
+const world = new PhysicsWorld(engine);
+const bodyNode = engine._g3_asset_node(-1, -1);
+const body = world.addBody({
+  node: bodyNode,
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.cuboid(0.5, 0.5, 0.5),
+});
+assert.ok(body.id >= 0, 'physics body created');
+const y0 = body.translation()[1];
+for (let i = 0; i < 60; i++) world.step();
+const y1 = body.translation()[1];
+assert.ok(y1 < y0 - 0.5, `gravity pulls body down (y ${y0} -> ${y1})`);
+
+// Drop a ball onto a fixed floor: it must come to rest near the surface.
+const floor = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.fixed(),
+  collider: ColliderDesc.cuboid(10, 0.5, 10),
+  position: [0, -0.5, 0],
+});
+const ball = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.5),
+  position: [0, 3, 0],
+});
+for (let i = 0; i < 240; i++) world.step();
+const restY = ball.translation()[1];
+assert.ok(restY > 0.4 && restY < 1.2, `ball rests on floor (y=${restY.toFixed(3)})`);
+assert.ok(world.contacts().length > 0, 'contact reported after landing');
+world.dispose();
+
+console.log('asset bridge E2E checks passed (nodes, world compose, matrix16, matrix16_bulk, physics gravity + collision)');
+process.exit(0);
