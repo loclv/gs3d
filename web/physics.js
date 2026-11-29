@@ -282,8 +282,10 @@ export class PhysicsWorld {
     if (this._scratch) { this.engine._free(this._scratch); this._scratch = 0; }
   }
 
-  // Pass `out` slices to wasm exports: writes the {data, len} header fresh
-  // each call so memory growth (which detaches HEAP views) cannot stale it.
+  // Pass `out` slices to wasm exports: writes the packed {data@0, len@4}
+  // header fresh each call so memory growth (which detaches HEAP views)
+  // cannot stale it. The wasm reads len at offset 4, NOT the C struct's
+  // offset 8 — see the g3-wasm-asset-bridge skill.
   _sliceArg() {
     const header = new DataView(this.engine.HEAPU8.buffer, this._sliceHeader, SLICE_HEADER_BYTES);
     header.setUint32(0, this._scratch, true);
