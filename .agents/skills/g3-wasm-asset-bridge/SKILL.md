@@ -22,7 +22,23 @@ Goose compiles slices (`const f32[:]`, `const u32[:]`) to C value structs
 (`sl_f32`, `sl_u32` in `build/web/g3.h`: `{ T *data; int64_t len; }`). JS cannot
 pass a Wasm heap pointer directly to a Goose slice parameter.
 
-Use the two-layer pattern (`g3_host_mesh_update`, `g3_host_mesh_upload`):
+If you must call a slice-taking export directly (no C shim), each slice
+parameter arrives as a pointer to a **packed 12-byte header**, NOT the C
+struct layout — verified by disassembly (`wasm-dis`): the wasm reads
+`i32 data @0` and `i64 len @4` (unaligned). Writing `len` at C offset 8 makes
+the engine see `len << 32` and walk off the end of the buffer. Working example:
+`PhysicsWorld._sliceArg` in `web/physics.js`:
+
+```js
+header.setUint32(0, dataPtr, true);      // T* data
+header.setBigUint64(4, BigInt(len), true); // i64 len at offset 4, not 8
+engine._g3_asset_matrix16_bulk(nodesHdrPtr, matsHdrPtr); // one ptr per slice arg
+```
+
+Prefer the two-layer pattern (`g3_host_mesh_update`, `g3_host_mesh_upload`)
+for anything beyond a single out-slice — multi-slice exports like
+`g3_asset_matrix16_bulk(nodes: i32[:], mats: f32[:])` take one header pointer
+per slice argument:
 
 1. **Goose (`src/g3/asset_web.goose`)**: `export fn g3_asset_*(..., verts: const f32[:], ...)`
 2. **C shim (`platform/g3_web.c`)**: `EMSCRIPTEN_KEEPALIVE ... g3_host_*(uint32_t ptr, int32_t count, ...)`

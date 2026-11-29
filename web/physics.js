@@ -287,7 +287,7 @@ export class PhysicsWorld {
   _sliceArg() {
     const header = new DataView(this.engine.HEAPU8.buffer, this._sliceHeader, SLICE_HEADER_BYTES);
     header.setUint32(0, this._scratch, true);
-    header.setBigUint64(8, BigInt(SCRATCH_FLOATS), true);
+    header.setBigUint64(4, BigInt(SCRATCH_FLOATS), true);
     return this._sliceHeader;
   }
 

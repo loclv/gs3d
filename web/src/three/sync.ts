@@ -83,7 +83,11 @@ function flushDeferredMatrices(engine, defer) {
       typeof engine._malloc === 'function' && engine.HEAPF32) {
     const nPtr = engine._malloc(n * 4);
     const mPtr = engine._malloc(n * 64);
-    if (nPtr && mPtr) {
+    // Slice params cross the wasm boundary as pointers to a packed
+    // {u32 data @0, u64 len @4} header — NOT the C struct layout (len @8).
+    // See g3-wasm-asset-bridge SKILL.md.
+    const hdrPtr = engine._malloc(32);
+    if (nPtr && mPtr && hdrPtr) {
       try {
         const ni = new Int32Array(engine.HEAPU8.buffer, nPtr, n);
         const mf = new Float32Array(engine.HEAPU8.buffer, mPtr, n * 16);
@@ -92,13 +96,20 @@ function flushDeferredMatrices(engine, defer) {
           const src = defer[i * 3 + 1], off = defer[i * 3 + 2];
           for (let k = 0; k < 16; k++) mf[i * 16 + k] = src[off + k];
         }
-        engine._g3_asset_matrix16_bulk(nPtr, n, mPtr, n * 16);
+        const hd = new DataView(engine.HEAPU8.buffer, hdrPtr, 32);
+        hd.setUint32(0, nPtr, true); hd.setBigUint64(4, BigInt(n), true);
+        hd.setUint32(16, mPtr, true); hd.setBigUint64(20, BigInt(n * 16), true);
+        engine._g3_asset_matrix16_bulk(hdrPtr, hdrPtr + 16);
         return;
       } finally {
         engine._free(nPtr);
         engine._free(mPtr);
+        engine._free(hdrPtr);
       }
     }
+    if (nPtr) engine._free(nPtr);
+    if (mPtr) engine._free(mPtr);
+    if (hdrPtr) engine._free(hdrPtr);
   }
   for (let i = 0; i < n; i++) uploadMatrix16(engine, defer[i * 3], defer[i * 3 + 1], defer[i * 3 + 2]);
 }
@@ -442,7 +453,8 @@ function syncInstancedMesh(instanced, engineParent, seen) {
     const n = collect.length / 2;
     const nPtr = engine._malloc(n * 4);
     const mPtr = engine._malloc(n * 64);
-    if (nPtr && mPtr) {
+    const hdrPtr = engine._malloc(32);
+    if (nPtr && mPtr && hdrPtr) {
       try {
         const ni = new Int32Array(engine.HEAPU8.buffer, nPtr, n);
         const mf = new Float32Array(engine.HEAPU8.buffer, mPtr, n * 16);
@@ -451,13 +463,20 @@ function syncInstancedMesh(instanced, engineParent, seen) {
           ni[i] = collect[i * 2];
           for (let k = 0; k < 16; k++) mf[i * 16 + k] = arr[off + k];
         }
-        engine._g3_asset_matrix16_bulk(nPtr, n, mPtr, n * 16);
+        const hd = new DataView(engine.HEAPU8.buffer, hdrPtr, 32);
+        hd.setUint32(0, nPtr, true); hd.setBigUint64(4, BigInt(n), true);
+        hd.setUint32(16, mPtr, true); hd.setBigUint64(20, BigInt(n * 16), true);
+        engine._g3_asset_matrix16_bulk(hdrPtr, hdrPtr + 16);
       } finally {
         engine._free(nPtr);
         engine._free(mPtr);
+        engine._free(hdrPtr);
       }
     } else {
       // Allocation failure: fall back to per-node uploads.
+      if (nPtr) engine._free(nPtr);
+      if (mPtr) engine._free(mPtr);
+      if (hdrPtr) engine._free(hdrPtr);
       for (let i = 0; i < collect.length; i += 2) {
         const idx = collect[i], off = collect[i + 1];
         engine._g3_asset_matrix16(idx,

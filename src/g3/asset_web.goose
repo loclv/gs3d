@@ -65,6 +65,13 @@ export fn g3_asset_node(mesh: i32, parent: i32) -> i32 {
     return id as i32;
 }
 export fn g3_asset_matrix(id: i32, index: i32, value: f32) { g3::node(id).local_matrix.m[index] = value; }
+export fn g3_asset_node_world(id: i32, out: f32[:]) -> bool {
+    guard id >= 0 && id < g3::node_count() as i32 && out.len >= 32 else { return false; }
+    let n = g3::node(id);
+    for i in 16 { out[i] = n.world.m[i]; out[16 + i] = n.local_matrix.m[i]; }
+    return true;
+}
+export fn g3_asset_node_parent(id: i32) -> i32 { return g3::node(id).parent; }
 export fn g3_asset_matrix16(
     id: i32,
     m0: f32, m1: f32, m2: f32, m3: f32,
