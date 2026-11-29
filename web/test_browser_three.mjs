@@ -202,6 +202,82 @@ try {
     check('no GL error after render target', gl.getError() === gl.NO_ERROR);
   }
 
+  // --- InstancedMesh: five boxes in a row must spread across the frame ---
+  {
+    const im = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.4, 0.4, 0.4),
+      new THREE.MeshBasicMaterial({ color: 0x2288ff }), 5);
+    const m4 = new THREE.Matrix4();
+    for (let i = 0; i < 5; i++) {
+      m4.makeTranslation(-1.6 + i * 0.8, -0.5, 0);
+      im.setMatrixAt(i, m4);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    scene.add(im);
+    renderer.render(scene, camera);
+    const ipx = readFrame(gl, ${W}, ${H});
+    // Instances are unlit blue (0x2288ff); the floor and other meshes are
+    // not, so count blue-dominant pixels per region.
+    const litAt = ([x0, x1]) => {
+      let n = 0;
+      for (let y = 0; y < ${H}; y++) for (let x = Math.floor(${W} * x0); x < ${W} * x1; x++) {
+        const o = (y * ${W} + x) * 4;
+        if (ipx[o+2] > 140 && ipx[o+2] > ipx[o] + 40 && ipx[o+2] > ipx[o+1] + 20) n++;
+      }
+      return n;
+    };
+    check('instanced mesh spreads blue instances across the frame',
+      litAt([0.15, 0.4]) > 50 && litAt([0.6, 0.85]) > 50,
+      'L=' + litAt([0.15, 0.4]) + ' R=' + litAt([0.6, 0.85]));
+  }
+
+  // --- orthographic camera renders the same scene ---
+  {
+    const oc = new THREE.OrthographicCamera(-3, 3, 2, -2, 0.1, 50);
+    oc.position.set(0, 0, 6);
+    renderer.render(scene, oc);
+    const opx = readFrame(gl, ${W}, ${H});
+    let lit = 0;
+    for (let i = 0; i < opx.length; i += 4)
+      if (opx[i] + opx[i+1] + opx[i+2] > 90) lit++;
+    check('orthographic camera renders', lit > 500, lit + ' lit px');
+  }
+
+  // --- tone mapping changes the output encoding ---
+  {
+    mesh.material = new THREE.MeshStandardMaterial({ color: 0xff8844, roughness: 0.6 });
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.render(scene, camera);
+    const tmA = readFrame(gl, ${W}, ${H});
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.render(scene, camera);
+    const tmB = readFrame(gl, ${W}, ${H});
+    let diff = 0;
+    for (let i = 0; i < tmA.length; i += 4)
+      if (Math.abs(tmA[i] - tmB[i]) + Math.abs(tmA[i+1] - tmB[i+1]) + Math.abs(tmA[i+2] - tmB[i+2]) > 12) diff++;
+    check('ACES tone mapping changes the frame', diff > 50, diff + ' px differ');
+    renderer.toneMapping = THREE.NoToneMapping;
+  }
+
+  // --- animation loop drives RAF callbacks ---
+  {
+    let frames = 0;
+    renderer.setAnimationLoop(() => { frames++; renderer.render(scene, camera); });
+    await new Promise(r => setTimeout(r, 350));
+    renderer.setAnimationLoop(null);
+    check('setAnimationLoop ticks via RAF', frames > 3, frames + ' frames');
+  }
+
+  // --- device pixel ratio scales the drawing buffer ---
+  {
+    renderer.setPixelRatio(2);
+    renderer.setSize(120, 75, false);
+    check('pixelRatio 2 doubles the buffer', canvas.width === 240 && canvas.height === 150,
+      canvas.width + 'x' + canvas.height);
+    renderer.setPixelRatio(1);
+    renderer.setSize(${W}, ${H}, false);
+  }
+
   // --- resize + dispose ---
   renderer.setSize(240, 150, false);
   renderer.render(scene, camera);

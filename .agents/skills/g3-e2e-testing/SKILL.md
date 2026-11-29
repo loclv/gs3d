@@ -26,7 +26,8 @@ the facade and the bundled build diverge.
 E2E for the facade: rustwright + SwiftShader renders actual scenes through
 `web/three.js` → `web/gs3d/app.wasm` and asserts on framebuffer pixels —
 lighting/materials, mesh sync, shadows, DataTexture upload, WebGLRenderTarget
-read-back, resize and dispose. This is the only suite that covers GL-only
+read-back, InstancedMesh bulk-matrix upload, OrthographicCamera, tone
+mapping, setAnimationLoop/RAF, devicePixelRatio, resize and dispose. This is the only suite that covers GL-only
 paths (textures, render targets, shadow maps); use it when a change needs
 real WebGL — the mock-engine suite can't catch render-path bugs.
 Self-contained (own HTTP server + inline page + log collector); needs
