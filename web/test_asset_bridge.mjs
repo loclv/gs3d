@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { PhysicsWorld, RigidBodyDesc, ColliderDesc, CollisionEventQueue } from './physics.js';
+import { PhysicsWorld, RigidBodyDesc, ColliderDesc, CollisionEventQueue, BodyType } from './physics.js';
 
 // gs3d/app.{js,wasm} are build artifacts (./build_web.sh --gs3d) — skip
 // cleanly when they have not been built, like the reference wasm test.
@@ -228,6 +228,169 @@ assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6
   assert.ok(!engine._g3_asset_material_set_shader(m, 9999), 'unknown shader rejected');
   assert.ok(engine._g3_asset_release_material(m, gen), 'material release');
   assert.ok(!engine._g3_asset_material_valid(m, gen), 'released material invalid');
+}
+
+// --- camera bookkeeping: selection, fallback, and invalid-id rejection ---
+{
+  assert.ok(!engine._g3_asset_camera_select(-1), 'select rejects invalid camera');
+  assert.ok(!engine._g3_asset_camera_update(-1, 0, 0, 0, 0, 0, 0, 0, 1, 0,
+    60, 1.5, 0, 10, 0.1, 100), 'update rejects invalid camera');
+  assert.ok(!engine._g3_asset_camera_view_offset(-1, 100, 100, 0, 0, 50, 50),
+    'view offset rejects invalid camera');
+  assert.ok(!engine._g3_asset_camera_remove(-1), 'remove rejects invalid camera');
+  const camA = engine._g3_asset_camera_add(0, 0, 8, 0, 0, 0, 0, 1, 0,
+    60, 1.5, 0, 10, 0.1, 100);
+  assert.ok(camA >= 0, 'camera A added');
+  assert.ok(engine._g3_asset_camera_select(camA), 'camera A selected');
+  assert.equal(engine._g3_asset_camera_active(), camA, 'active camera is A');
+  assert.ok(engine._g3_asset_camera_remove(camA), 'camera A removed');
+  assert.notEqual(engine._g3_asset_camera_active(), camA, 'active camera falls back after removal');
+  assert.ok(!engine._g3_asset_camera_select(camA), 'removed camera cannot be selected');
+  assert.ok(!engine._g3_asset_camera_remove(camA), 'double camera remove rejected');
+}
+
+// --- light guards, the eight-light cap, and the two shadow slots per kind ---
+{
+  const set = engine._g3_asset_lights_begin();
+  assert.ok(!engine._g3_asset_light_directional(0, 0, 0, 1, 1, 1), 'zero light direction rejected');
+  assert.ok(engine._g3_asset_light_directional(0, -1, 0, 1, 1, 1), 'directional light accepted');
+  assert.ok(engine._g3_asset_light_point(1, 5, 0, 1, 1, 1, 10), 'point light accepted');
+  assert.ok(!engine._g3_asset_light_point(1, 5, 0, 1, 1, 1, -1), 'negative point range rejected');
+  assert.ok(engine._g3_asset_light_spot(0, 5, 0, 0, -1, 0, 1, 1, 1, 10, 0.2, 0.5), 'spot light accepted');
+  assert.ok(!engine._g3_asset_light_spot(0, 5, 0, 0, -1, 0, 1, 1, 1, 10, 0.6, 0.5),
+    'spot inner >= outer rejected');
+  assert.ok(!engine._g3_asset_light_spot(0, 5, 0, 0, 0, 0, 1, 1, 1, 10, 0.2, 0.5),
+    'zero spot direction rejected');
+  // Fill the set to the eight-light cap: indices 0 dir, 1 point, 2 spot, then 5 points.
+  for (let i = 0; i < 5; i++) {
+    assert.ok(engine._g3_asset_light_point(i + 2, 5 + i, 0, 1, 1, 1, 10), `fill light ${i}`);
+  }
+  assert.ok(!engine._g3_asset_light_point(9, 9, 9, 1, 1, 1, 10), 'ninth light rejected');
+  // Point-shadow slots: two distinct point lights, third request fails; a
+  // directional or spot index cannot take a point slot.
+  assert.ok(engine._g3_asset_light_point_shadow(1, 0.001), 'point shadow slot one');
+  assert.ok(!engine._g3_asset_light_point_shadow(1, -0.1), 'negative shadow bias rejected');
+  assert.ok(engine._g3_asset_light_point_shadow(3, 0.001), 'point shadow slot two');
+  assert.ok(!engine._g3_asset_light_point_shadow(4, 0.001), 'third point shadow rejected');
+  assert.ok(!engine._g3_asset_light_point_shadow(0, 0.001), 'directional cannot point-shadow');
+  assert.ok(engine._g3_asset_light_spot_shadow(2, 0.001), 'spot shadow accepted');
+  assert.ok(!engine._g3_asset_light_spot_shadow(1, 0.001), 'point light cannot spot-shadow');
+  // The key light and its shadow box.
+  engine._g3_asset_light_key(0, -1, 0, 1, 1, 1);
+  assert.ok(engine._g3_asset_light_key_shadow(0, 0, 0, 10, 0.001), 'key shadow box accepted');
+  assert.ok(!engine._g3_asset_light_key_shadow(0, 0, 0, 0, 0.001), 'zero shadow extent rejected');
+  assert.ok(!engine._g3_asset_light_key_shadow(0, 0, 0, 10, -1), 'negative key bias rejected');
+  engine._g3_asset_light_key_shadow_clear();
+  // Shadow map resolution and PCF radius bounds.
+  assert.ok(engine._g3_asset_shadow_resolution(256) && engine._g3_asset_shadow_resolution(512) &&
+    engine._g3_asset_shadow_resolution(1024), 'shadow resolutions accepted');
+  assert.ok(!engine._g3_asset_shadow_resolution(2048) && !engine._g3_asset_shadow_resolution(0),
+    'unsupported shadow resolutions rejected');
+  assert.ok(engine._g3_asset_shadow_filter_radius(0) && engine._g3_asset_shadow_filter_radius(2),
+    'filter radii accepted');
+  assert.ok(!engine._g3_asset_shadow_filter_radius(3) && !engine._g3_asset_shadow_filter_radius(-1),
+    'filter radius out of range rejected');
+  assert.ok(engine._g3_asset_lights_release(set), 'light set released');
+  assert.ok(!engine._g3_asset_lights_release(set), 'double light-set release rejected');
+  assert.ok(!engine._g3_asset_lights_release(9999), 'unknown light set rejected');
+  engine._g3_asset_lights_clear();
+}
+
+// --- environment/exposure guards ---
+{
+  assert.ok(!engine._g3_asset_environment_lighting(0.5, 0.5, 0.5, 0, 0, 0, -1),
+    'negative environment intensity rejected');
+  assert.ok(!engine._g3_asset_environment_lighting(0.5, 0.5, 0.5, 0, 0, 0, NaN),
+    'NaN environment intensity rejected');
+  assert.ok(!engine._g3_asset_environment_rotation(NaN), 'NaN environment rotation rejected');
+  assert.ok(!engine._g3_asset_exposure(NaN), 'NaN exposure rejected');
+  assert.ok(!engine._g3_asset_exposure(33), 'exposure above 32 rejected');
+  assert.ok(engine._g3_asset_exposure(0), 'zero exposure accepted');
+  assert.ok(engine._g3_asset_tone_mapping(0) && engine._g3_asset_tone_mapping(2),
+    'tone mapping bounds accepted');
+  assert.ok(!engine._g3_asset_tone_mapping(-1) && !engine._g3_asset_tone_mapping(3),
+    'tone mapping out of range rejected');
+}
+
+// --- material guard rejection paths (guards run before any GL work) ---
+{
+  const m = engine._g3_asset_material(0.2, 0.4, 0.6, 1, -1, 0, 0.5, 0.3, 0.7,
+    -1, -1, 1, -1, 1, 0.1, 0.2, 0.3, -1, 1, 0, 1.4);
+  const gen = engine._g3_asset_material_generation(m);
+  assert.ok(!engine._g3_asset_material_specular(m, 1.5, 1, 1, 1, -1, -1), 'specular factor > 1 rejected');
+  assert.ok(!engine._g3_asset_material_specular(m, -0.1, 1, 1, 1, -1, -1), 'specular factor < 0 rejected');
+  assert.ok(!engine._g3_asset_material_specular(m, 0.5, Infinity, 0, 0, -1, -1),
+    'specular colour overflow rejected');
+  assert.ok(!engine._g3_asset_material_sheen(m, 1.5, 0, 0, 0.5, -1, -1), 'sheen colour > 1 rejected');
+  assert.ok(!engine._g3_asset_material_sheen(m, 0.5, 0, 0, 1.5, -1, -1), 'sheen roughness > 1 rejected');
+  assert.ok(!engine._g3_asset_material_anisotropy(m, 1.5, 0, -1), 'anisotropy strength > 1 rejected');
+  assert.ok(!engine._g3_asset_material_clearcoat(m, 1.5, 0.5, -1, -1, -1, 0.5),
+    'clearcoat factor > 1 rejected');
+  assert.ok(!engine._g3_asset_material_clearcoat(m, 0.5, 1.5, -1, -1, -1, 0.5),
+    'clearcoat roughness > 1 rejected');
+  assert.ok(!engine._g3_asset_material_clearcoat(m, 0.5, 0.5, -1, -1, -1, NaN),
+    'clearcoat normal scale NaN rejected');
+  assert.ok(!engine._g3_asset_material_uv_transform(m, 13, 0, 0, 1, 1, 0, 0), 'uv slot 13 rejected');
+  assert.ok(!engine._g3_asset_material_uv_transform(m, -1, 0, 0, 1, 1, 0, 0), 'uv slot -1 rejected');
+  assert.ok(engine._g3_asset_material_uv_transform(m, 12, 0, 0, 1, 1, 0, 3),
+    'uv slot 12 (anisotropy) accepted');
+  assert.ok(!engine._g3_asset_material_user(m, 8, 0, 0, 0, 1), 'user uniform index 8 rejected');
+  assert.ok(!engine._g3_asset_material_user(m, -1, 0, 0, 0, 1), 'user uniform index -1 rejected');
+  assert.ok(engine._g3_asset_material_user(m, 7, 1, 2, 3, 4), 'user uniform index 7 accepted');
+  assert.ok(!engine._g3_asset_material_lut(m, 999999), 'lut rejects unknown texture id');
+  assert.ok(!engine._g3_asset_material_valid(m, gen + 1), 'wrong material generation invalid');
+  assert.ok(!engine._g3_asset_release_material(m, gen + 1), 'release with wrong generation rejected');
+  assert.ok(engine._g3_asset_material_lut(m, -1), 'lut slot cleared');
+  engine._g3_asset_release_material(m, gen);
+  assert.ok(!engine._g3_asset_material_valid(m, gen), 'released material stays invalid');
+}
+
+// --- node handle bookkeeping: generation/epoch mismatch and bad ids ---
+{
+  const epoch = engine._g3_asset_scene_epoch();
+  const n = engine._g3_asset_node(-1, -1);
+  const gen = engine._g3_asset_node_generation(n);
+  assert.ok(!engine._g3_asset_node_valid(n, gen + 1, epoch), 'wrong node generation invalid');
+  assert.ok(!engine._g3_asset_node_valid(n, gen, epoch + 1), 'wrong node epoch invalid');
+  assert.ok(!engine._g3_asset_node_release(n, gen + 1, epoch), 'release wrong generation rejected');
+  assert.ok(!engine._g3_asset_node_release(n, gen, epoch + 1), 'release wrong epoch rejected');
+  assert.ok(engine._g3_asset_node_valid(n, gen, epoch), 'node still live after rejected releases');
+  assert.equal(engine._g3_asset_node(-1, -1) >= 0, true, 'fresh node created');
+  const outPtr = engine._malloc(128);
+  const hdr = engine._malloc(SLICE_HEADER_BYTES);
+  try {
+    writeSliceHeader(engine, hdr, outPtr, 32);
+    assert.ok(!engine._g3_asset_node_world(-1, hdr), 'node_world rejects id -1');
+    assert.ok(!engine._g3_asset_node_world(999999, hdr), 'node_world rejects out-of-range id');
+  } finally {
+    engine._free(outPtr);
+    engine._free(hdr);
+  }
+  assert.ok(!engine._g3_asset_texture_valid(999999, 0), 'texture_valid rejects out-of-range id');
+  engine._g3_asset_node_release(n, gen, epoch);
+}
+
+// Bulk upload clamps the other way too: extra matrices beyond the node
+// count are ignored.
+{
+  const only = engine._g3_asset_node(-1, -1);
+  const np = engine._malloc(4);
+  const mp = engine._malloc(128);
+  const hp = engine._malloc(32);
+  try {
+    new Int32Array(engine.HEAPU8.buffer, np, 1).set([only]);
+    const mats = new Float32Array(engine.HEAPU8.buffer, mp, 32);
+    mats.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 8, 8, 8, 1], 0);
+    mats.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 9, 9, 9, 1], 16);
+    const hd = new DataView(engine.HEAPU8.buffer, hp, 32);
+    hd.setUint32(0, np, true); hd.setBigUint64(4, 1n, true);
+    hd.setUint32(16, mp, true); hd.setBigUint64(20, 32n, true);
+    engine._g3_asset_matrix16_bulk(hp, hp + 16); // must not throw
+  } finally {
+    engine._free(np); engine._free(mp); engine._free(hp);
+  }
+  assert.deepEqual(readNodeWorld(engine, only).local.slice(12, 15), [8, 8, 8],
+    'bulk uses only the first matrix for one node');
 }
 
 // --- node lifecycle (on a scratch node — child/grandchild stay live) ---
@@ -549,6 +712,160 @@ assert.throws(() => world.setTimestep(2), /timestep/, 'timestep > 1 rejected');
 assert.throws(() => world.raycast('nope', [0, 0, -1]), /origin/, 'bad origin rejected');
 assert.throws(() => world.addBody({}), /collider/, 'addBody requires collider');
 
+// --- Rapier descriptor surface: ColliderDesc math, density mass, chained state ---
+assert.deepEqual(ColliderDesc.cuboid([1, 2, 3]).dims, [1, 2, 3], 'cuboid accepts array half extents');
+assert.ok(Math.abs(ColliderDesc.cuboid(1, 2, 3).volume() - 48) < 1e-6, 'cuboid volume is 8hxhyhz');
+assert.ok(Math.abs(ColliderDesc.ball(0.5).volume() - (4 / 3) * Math.PI * 0.125) < 1e-6, 'ball volume');
+{
+  const capVol = ColliderDesc.capsule(0.5, 0.25).volume();
+  const expected = Math.PI * 0.0625 * 1.0 + (4 / 3) * Math.PI * 0.015625;
+  assert.ok(Math.abs(capVol - expected) < 1e-6, 'capsule volume = cylinder + caps');
+}
+{
+  const descBody = world.addBody({
+    node: engine._g3_asset_node(-1, -1),
+    body: RigidBodyDesc.dynamic()
+      .setTranslation([30, 8, -30])
+      .setRotation([0, 0.3, 0])
+      .setLinvel([1, 0, 0])
+      .setAngvel([0, 0, 1]),
+    collider: ColliderDesc.cuboid([0.5, 0.5, 0.5]).setDensity(4),
+  });
+  // density 4 over a unit cube (8 * 0.125) gives mass 4.
+  assert.ok(Math.abs(descBody.mass() - 4) < 1e-4, `density-derived mass (got ${descBody.mass()})`);
+  descBody.setBodyType(BodyType.FIXED);
+  assert.ok(descBody.isFixed() && !descBody.isDynamic() && !descBody.isKinematic(),
+    'setBodyType FIXED');
+  assert.equal(descBody.mass(), 0, 'fixed body mass is zero');
+  descBody.setBodyType(BodyType.DYNAMIC);
+  assert.ok(descBody.isDynamic() && Math.abs(descBody.mass() - 4) < 1e-4,
+    'dynamic restores the pre-fixed mass');
+  descBody.setBodyType(BodyType.KINEMATIC_VELOCITY);
+  assert.ok(descBody.isKinematic() && !descBody.isDynamic(), 'kinematic velocity type');
+  assert.throws(() => descBody.setBodyType(99), /body type/, 'unknown body type rejected');
+  descBody.setBodyType(BodyType.DYNAMIC);
+  assert.ok(descBody.isDynamic(), 'body type round-trips back to dynamic');
+  descBody.remove();
+}
+
+// Fixed bodies reject every dynamic-only operation.
+assert.throws(() => floor.applyImpulse([0, 1, 0]), /impulse/, 'impulse on fixed body rejected');
+assert.throws(() => floor.addForce([0, 1, 0]), /force/, 'force on fixed body rejected');
+assert.throws(() => floor.addTorque([0, 1, 0]), /torque/, 'torque on fixed body rejected');
+assert.throws(() => floor.applyImpulseAtPoint([0, 1, 0], [0, 0, 0]), /impulse/, 'impulse-at-point on fixed rejected');
+assert.throws(() => floor.sleep(), /sleep/, 'sleep on fixed body rejected');
+assert.throws(() => floor.setMass(-1), /mass/, 'negative mass rejected');
+
+// Kinematic-velocity bodies follow linvel with no gravity and shove dynamics.
+world.setGravity(0, 0, 0);
+const kinVel = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  // Position goes on the desc: options.position would run after setLinvel
+  // and teleport-zero the velocity.
+  body: RigidBodyDesc.kinematicVelocityBased()
+    .setTranslation([0, 6, -20])
+    .setLinvel([4, 0, 0]),
+  collider: ColliderDesc.ball(0.4),
+});
+const shoved = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [1.5, 6, -20],
+});
+for (let i = 0; i < 60; i++) world.step();
+{
+  const kt = kinVel.translation();
+  assert.ok(kt[0] > 3.5 && Math.abs(kt[1] - 6) < 0.2,
+    `kinematic velocity ignores gravity (pos=${kt.map(v => v.toFixed(2))})`);
+  assert.ok(shoved.translation()[0] > 2.2,
+    `kinematic body shoved the dynamic ball (x=${shoved.translation()[0].toFixed(2)})`);
+}
+world.setGravity(0, -9.81, 0);
+
+// A settled body reports sane contact data, then auto-sleeps.
+const restBall = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [5, 2, -5],
+});
+for (let i = 0; i < 400; i++) world.step();
+{
+  const ry = restBall.translation()[1];
+  assert.ok(ry > 0.3 && ry < 0.6, `rest ball settled on floor (y=${ry.toFixed(3)})`);
+  const rc = world.contacts().find(c => c.a === restBall.id || c.b === restBall.id);
+  assert.ok(rc, 'resting ball reports a contact');
+  assert.ok(Math.abs(Math.hypot(rc.normal[0], rc.normal[1], rc.normal[2]) - 1) < 0.01,
+    'contact normal is unit length');
+  assert.ok(rc.point[1] > -0.5 && rc.point[1] < 0.5,
+    `contact point near the floor plane (y=${rc.point[1].toFixed(3)})`);
+  assert.ok(rc.penetration >= -0.01, `contact penetration sane (${rc.penetration})`);
+  assert.ok(restBall.isSleeping(), 'settled body auto-sleeps');
+}
+
+// Raycast alias, numeric options, and hit payload shape.
+assert.ok(world.castRay([0, 5, 0], [0, -1, 0], 10), 'castRay alias hits the floor');
+assert.equal(world.raycast([0, 50, 0], [0, 1, 0], 10), null, 'numeric maxDist miss returns null');
+{
+  const hitInfo = world.raycast([0, 5, 0], [0, -1, 0], { maxDist: 10 });
+  assert.ok(hitInfo && Number.isInteger(hitInfo.body) && hitInfo.body >= 0, 'raycast reports a body id');
+  assert.ok(Math.abs(Math.hypot(hitInfo.normal[0], hitInfo.normal[1], hitInfo.normal[2]) - 1) < 0.01,
+    'raycast normal is unit length');
+  assert.ok(hitInfo.point.length === 3 && hitInfo.point.every(Number.isFinite), 'raycast point is vec3');
+}
+
+// CollisionEventQueue accumulates across steps and drains exactly once.
+{
+  const evQ = new CollisionEventQueue();
+  const evBall = world.addBody({
+    node: engine._g3_asset_node(-1, -1),
+    body: RigidBodyDesc.dynamic(),
+    collider: ColliderDesc.ball(0.4),
+    position: [8, 3, -8],
+  });
+  const seen = [];
+  for (let i = 0; i < 200; i++) world.step(evQ);
+  evQ.drainCollisionEvents((a, b, started) => seen.push([a, b, started]));
+  assert.ok(seen.length > 0, `events accumulated across steps (${seen.length})`);
+  assert.ok(seen.every(([a, b, s]) => Number.isInteger(a) && Number.isInteger(b) && typeof s === 'boolean'),
+    'event payload carries body ids and a started flag');
+  let second = 0;
+  evQ.drainCollisionEvents(() => second++);
+  assert.equal(second, 0, 'second drain is empty');
+  evBall.remove();
+}
+
+// gravity/waterLevel accessors, including the {x,y,z} object form.
+assert.deepEqual(world.gravity, [0, -9.81, 0], 'gravity getter');
+world.gravity = { x: 0, y: -1, z: 0 };
+assert.deepEqual(world.gravity, [0, -1, 0], 'gravity setter accepts {x,y,z}');
+world.setGravity(0, -9.81, 0);
+world.waterLevel = 1.5;
+assert.equal(world.waterLevel, 1.5, 'waterLevel setter');
+world.clearWater();
+assert.equal(world.waterLevel, null, 'waterLevel cleared');
+
+// removeRigidBody alias and stale-handle rejection.
+{
+  const aliasBody = world.addBody({
+    node: engine._g3_asset_node(-1, -1),
+    body: RigidBodyDesc.dynamic(),
+    collider: ColliderDesc.ball(0.4),
+    position: [70, 5, -20],
+  });
+  world.removeRigidBody(aliasBody.id);
+  assert.throws(() => world.getBody(aliasBody.id).translation(), /Unknown physics body/,
+    'removeRigidBody tombstones the id');
+  assert.throws(() => world.removeBody(99999), /Unknown physics body/, 'removeBody rejects bad id');
+  assert.throws(() => world.addBody({ node: -1, collider: ColliderDesc.ball(0.4) }),
+    /create physics body/, 'negative node id rejected');
+  assert.throws(() => world.addBody({
+    node: engine._g3_asset_node(-1, -1), collider: ColliderDesc.ball(0),
+  }), /create physics body/, 'zero-radius collider rejected');
+  assert.throws(() => world.setWaterLevel(NaN), /water level/, 'NaN water level rejected');
+}
+
 // world.clear() empties the sim; bodies can still be created after.
 world.clear();
 assert.equal(world.contacts().length, 0, 'clear empties contacts');
@@ -581,5 +898,5 @@ world.dispose();
     'orphaned child keeps released parent transform (5 + 1)');
 }
 
-console.log('asset bridge E2E checks passed (nodes, materials, camera/lights/render-state, world compose, matrix16/bulk/element/clamp, physics gravity/collision/raycast/impulse/force/torque/water/velocity/events/clear)');
+console.log('asset bridge E2E checks passed (nodes, materials, camera/lights/shadows/render-state, world compose, matrix16/bulk/element/clamp, physics gravity/collision/raycast/impulse/force/torque/water/velocity/events/sleep/kinematic/body-types/clear)');
 process.exit(0);
