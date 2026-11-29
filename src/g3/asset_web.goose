@@ -366,3 +366,8 @@ export fn g3_asset_material_user(id: i32, index: i32, x: f32, y: f32, z: f32, w:
     else { m.user7 = float4 { x, y, z, w }; }
     return true;
 }
+// Last-frame render stats for renderer.info: draws = draw items submitted
+// to the backend (the three.js "calls" count), triangles = indexed
+// triangles drawn across all items.
+export fn g3_asset_stats_draws() -> i32 { return g3::stats().draws as i32; }
+export fn g3_asset_stats_triangles() -> i32 { return g3::stats().triangles as i32; }

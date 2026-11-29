@@ -339,6 +339,13 @@ export class WebGPURenderer {
     } finally {
       if (rt >= 0 && engine._g3_asset_render_target_select) engine._g3_asset_render_target_select(-1);
     }
+    // renderer.info.render mirrors the engine's last-frame stats; older or
+    // mock engines without the stats exports leave the counters at zero.
+    if (typeof engine._g3_asset_stats_draws === 'function') {
+      this.info.render.calls = engine._g3_asset_stats_draws();
+      this.info.render.triangles = engine._g3_asset_stats_triangles();
+      this.info.render.frame += 1;
+    }
   }
 
   setAnimationLoop(callback) {

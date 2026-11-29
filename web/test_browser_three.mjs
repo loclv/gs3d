@@ -111,6 +111,11 @@ try {
   check('no GL error after render', gl.getError() === gl.NO_ERROR);
   check('mesh is bound to an engine node', Number.isInteger(THREE.engineNodeIndex(mesh)) &&
     THREE.engineNodeIndex(mesh) >= 0, String(THREE.engineNodeIndex(mesh)));
+  // renderer.info.render mirrors the engine's per-frame stats.
+  check('renderer.info.render reports draws and triangles',
+    renderer.info.render.calls > 0 && renderer.info.render.triangles > 0 &&
+    renderer.info.render.frame >= 1,
+    JSON.stringify(renderer.info.render));
 
   // Move the mesh and re-render: the sync path must update the draw.
   mesh.position.x = 1.2;
