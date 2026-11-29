@@ -561,5 +561,25 @@ const after = world.addBody({
 assert.ok(after.id >= 0, 'body creation survives clear');
 world.dispose();
 
+// Releasing a parent node: the handle tombstones but the node stays in the
+// compose graph — children keep the released parent's transform.
+{
+  const rp = engine._g3_asset_node(-1, -1);
+  const rc = engine._g3_asset_node(-1, rp);
+  engine._g3_asset_matrix16(rp,
+    1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0, 0, 1);
+  engine._g3_asset_matrix16(rc,
+    1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1);
+  const epoch = engine._g3_asset_scene_epoch();
+  assert.ok(engine._g3_asset_node_release(rp, engine._g3_asset_node_generation(rp), epoch),
+    'parent release accepted');
+  assert.ok(engine._g3_asset_node_valid(rc, engine._g3_asset_node_generation(rc), epoch),
+    'child survives parent release');
+  engine._g3_asset_pick(0, 0, 1); // must not trap on the dead parent link
+  const { world: cw } = readNodeWorld(engine, rc);
+  assert.deepEqual(cw.slice(12, 15), [6, 0, 0],
+    'orphaned child keeps released parent transform (5 + 1)');
+}
+
 console.log('asset bridge E2E checks passed (nodes, materials, camera/lights/render-state, world compose, matrix16/bulk/element/clamp, physics gravity/collision/raycast/impulse/force/torque/water/velocity/events/clear)');
 process.exit(0);
