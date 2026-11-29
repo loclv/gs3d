@@ -120,6 +120,41 @@ assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6
   engine._g3_asset_node_material(child, mat);
 }
 
+// --- scene state: background/ambient/fog, camera, lights ---
+{
+  engine._g3_asset_background(0.1, 0.2, 0.3, 1);
+  engine._g3_asset_ambient(0.5, 0.5, 0.5, 1);
+  engine._g3_asset_fog(0.8, 0.8, 0.8, 0.01);
+  const cam = engine._g3_asset_camera_add(0, 5, 10, 0, 0, 0, 0, 1, 0,
+    60, 1.5, 0, 10, 0.1, 100);
+  assert.ok(cam >= 0, 'camera added');
+  assert.ok(engine._g3_asset_camera_select(cam), 'camera selected');
+  const set = engine._g3_asset_lights_begin();
+  assert.ok(set >= 0, 'light set begun');
+  assert.ok(engine._g3_asset_light_directional(0, -1, 0, 1, 1, 1), 'directional light');
+  assert.ok(engine._g3_asset_light_point(0, 5, 0, 1, 0.8, 0.6, 20), 'point light');
+  assert.equal(engine._g3_asset_lights_active(), set, 'light set is active');
+  assert.ok(engine._g3_asset_lights_release(set), 'light set released');
+}
+
+// --- material extensions on the material created above ---
+{
+  // Re-create a material handle for the extension calls (mat id from before
+  // is still live; reuse via a fresh one for clarity).
+  const m = engine._g3_asset_material(0, 1, 0, 1, -1, 0, 0.5, 0.2, 0.8,
+    -1, -1, 1, -1, 1, 0.1, 0.1, 0.1, -1, 0, 0, 1.45);
+  const gen = engine._g3_asset_material_generation(m);
+  assert.ok(engine._g3_asset_material_valid(m, gen), 'ext material valid');
+  assert.ok(engine._g3_asset_material_specular(m, 0.5, 1, 1, 1, -1, -1), 'specular');
+  assert.ok(engine._g3_asset_material_environment(m, 1.0), 'environment intensity');
+  assert.ok(engine._g3_asset_material_uv_transform(m, 0, 0, 0, 1, 1, 0, 0), 'uv transform');
+  assert.ok(engine._g3_asset_material_uv_transform(m, 0, 0, 0, 1, 1, 0, 7), 'uv transform slot 7');
+  assert.ok(!engine._g3_asset_material_uv_transform(m, 0, 0, 0, 1, 1, 0, 8), 'uv transform rejects texcoord 8');
+  assert.ok(engine._g3_asset_material_user(m, 0, 0.5, 0.25, 0.125, 1), 'user uniform slot');
+  assert.ok(engine._g3_asset_release_material(m, gen), 'material release');
+  assert.ok(!engine._g3_asset_material_valid(m, gen), 'released material invalid');
+}
+
 // --- node lifecycle (on a scratch node — child/grandchild stay live) ---
 {
   const epoch = engine._g3_asset_scene_epoch();
@@ -210,7 +245,41 @@ for (let i = 0; i < 200; i++) {
   queue.drainCollisionEvents((a, b, started) => { if (started) startedCount++; });
 }
 assert.ok(startedCount > 0, `collisionStarted fired (${startedCount} pairs)`);
+
+// Impulse kicks a resting body upward; excluded raycast skips it.
+const kicker = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [10, 0.4, 0],
+});
+for (let i = 0; i < 60; i++) world.step();
+const settledY = kicker.translation()[1];
+assert.ok(settledY > 0.3 && settledY < 0.6, `kicker settled (y=${settledY.toFixed(3)})`);
+kicker.applyImpulse([0, 8, 0]);
+for (let i = 0; i < 20; i++) world.step();
+const kickedY = kicker.translation()[1];
+assert.ok(kickedY > settledY + 0.3, `impulse launched body (y ${settledY.toFixed(2)} -> ${kickedY.toFixed(2)})`);
+
+// Raycast excluding the resting ball hits the floor instead.
+const ballHit = world.raycast([0, 5, 0], [0, -1, 0], { maxDist: 10 });
+const floorHit = world.raycast([0, 5, 0], [0, -1, 0], { maxDist: 10, exclude: ball.id });
+assert.ok(floorHit && floorHit.distance > ballHit.distance, 'exclude skips the ball');
+
+// addForce accelerates a body while applied.
+const pushed = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [-10, 3, 0],
+});
+pushed.addForce([50, 0, 0]);
+for (let i = 0; i < 30; i++) world.step();
+pushed.resetForces();
+const pushedX = pushed.translation()[0];
+assert.ok(pushedX > -9.5, `force moved body (+${(pushedX + 10).toFixed(2)} m)`);
+
 world.dispose();
 
-console.log('asset bridge E2E checks passed (nodes, materials, world compose, matrix16/bulk, physics gravity/collision/raycast/sleep/kinematic/events)');
+console.log('asset bridge E2E checks passed (nodes, materials, camera/lights, world compose, matrix16/bulk, physics gravity/collision/raycast/impulse/force/sleep/kinematic/events)');
 process.exit(0);
