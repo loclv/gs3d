@@ -413,6 +413,186 @@ assert.deepEqual(readNodeWorld(engine, grandchild).world.slice(12, 15), [15, 7, 
   'world matrix composes three levels');
 assert.ok(Number.isInteger(engine._g3_asset_pick(0, 0, 1)), 'pick returns a node id');
 
+// --- mesh authoring guards: every rejection returns -1 before any GL work.
+// A *valid* mesh_end would upload to GL and throw headless, so only the
+// empty/incomplete paths are exercised here.
+{
+  engine._g3_asset_mesh_begin();
+  assert.equal(engine._g3_asset_mesh_end(), -1, 'mesh_end with no geometry rejected');
+  engine._g3_asset_mesh_begin();
+  engine._g3_asset_triangle(0, 1, 2); // indices without vertices
+  assert.equal(engine._g3_asset_mesh_end(), -1, 'mesh_end without vertices rejected');
+  engine._g3_asset_mesh_begin();
+  // g3_asset_vertex takes 30 floats: pos/normal/uv, uv1..uv7, tangent, color.
+  const vert = (x, y, z) => engine._g3_asset_vertex(x, y, z, 0, 1, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1);
+  vert(0, 0, 0); vert(1, 0, 0); vert(0, 1, 0);
+  assert.equal(engine._g3_asset_mesh_end(), -1, 'mesh_end without indices rejected');
+}
+
+// g3_asset_mesh_upload validates packed layout before touching GL.
+{
+  const vp = engine._malloc(4 * 4), ip = engine._malloc(4 * 4);
+  const vh = engine._malloc(SLICE_HEADER_BYTES), ih = engine._malloc(SLICE_HEADER_BYTES);
+  try {
+    writeSliceHeader(engine, vh, vp, 31);  // 31 floats: not a multiple of 30
+    writeSliceHeader(engine, ih, ip, 3);
+    assert.equal(engine._g3_asset_mesh_upload(vh, ih), -1, 'mesh_upload rejects non-30-stride verts');
+    writeSliceHeader(engine, vh, vp, 30);
+    writeSliceHeader(engine, ih, ip, 4);   // 4 indices: not a multiple of 3
+    assert.equal(engine._g3_asset_mesh_upload(vh, ih), -1, 'mesh_upload rejects non-3-stride indices');
+    writeSliceHeader(engine, vh, vp, 0);
+    writeSliceHeader(engine, ih, ip, 3);
+    assert.equal(engine._g3_asset_mesh_upload(vh, ih), -1, 'mesh_upload rejects empty verts');
+  } finally {
+    engine._free(vp); engine._free(ip); engine._free(vh); engine._free(ih);
+  }
+  // Mesh handles reject bad ids without trapping.
+  assert.ok(!engine._g3_asset_mesh_valid(-1, 0), 'mesh_valid rejects id -1');
+  assert.ok(!engine._g3_asset_mesh_valid(999999, 0), 'mesh_valid rejects out-of-range id');
+  assert.ok(!engine._g3_asset_release_mesh(-1, 0), 'release_mesh rejects id -1');
+  assert.ok(!engine._g3_asset_release_mesh(999999, 0), 'release_mesh rejects out-of-range id');
+}
+
+// --- render-target guards: invalid arguments return -1/-1..false before GL.
+// Valid creation needs a GL context, so only rejection paths run headless.
+{
+  assert.equal(engine._g3_asset_render_target_create(0, 64, 0), -1, 'render target width 0 rejected');
+  assert.equal(engine._g3_asset_render_target_create(64, -1, 0), -1, 'render target height -1 rejected');
+  assert.equal(engine._g3_asset_render_target_create(4097, 64, 0), -1, 'render target >4096 rejected');
+  assert.equal(engine._g3_asset_render_target_create(4096, 4096, 0), -1, 'render target over pixel cap rejected');
+  assert.equal(engine._g3_asset_render_target_create(64, 64, -1), -1, 'render target format -1 rejected');
+  assert.equal(engine._g3_asset_render_target_create(64, 64, 3), -1, 'render target format 3 rejected');
+  assert.ok(engine._g3_asset_render_target_select(-1), 'select(-1) restores the window target');
+  assert.ok(!engine._g3_asset_render_target_select(999999), 'select rejects unknown target');
+  assert.ok(!engine._g3_asset_render_target_resize(999999, 32, 32), 'resize rejects unknown target');
+  assert.ok(!engine._g3_asset_render_target_resize(-1, 32, 32), 'resize rejects window target');
+  assert.ok(!engine._g3_asset_render_target_release(999999), 'release rejects unknown target');
+  const rp = engine._malloc(16), rh = engine._malloc(SLICE_HEADER_BYTES);
+  try {
+    writeSliceHeader(engine, rh, rp, 16);
+    assert.ok(!engine._g3_asset_render_target_read(999999, 0, 0, 2, 2, rh),
+      'render_target_read rejects unknown target');
+    assert.ok(!engine._g3_asset_render_target_read(-1, 0, 0, 2, 2, rh),
+      'render_target_read rejects window target');
+  } finally {
+    engine._free(rp); engine._free(rh);
+  }
+}
+
+// --- custom material shaders and raw shader programs (stored, not compiled,
+// headless — g3p_* keeps sources until first GL use) ---
+{
+  const enc = new TextEncoder();
+  const header = enc.encode('float g3_extra;'), body = enc.encode('g3_extra = 1.0;'),
+        tail = enc.encode('col *= 1.0;');
+  const slices = [header, body, tail].map(s => {
+    const p = engine._malloc(s.length);
+    new Uint8Array(engine.HEAPU8.buffer, p, s.length).set(s);
+    return p;
+  });
+  const headers = [header, body, tail].map((s, i) => {
+    const h = engine._malloc(SLICE_HEADER_BYTES);
+    writeSliceHeader(engine, h, slices[i], s.length);
+    return h;
+  });
+  try {
+    const shader = engine._g3_asset_material_shader_create(headers[0], headers[1], headers[2]);
+    assert.ok(shader >= 0, 'material shader created');
+    const m = engine._g3_asset_material(0.5, 0.5, 0.5, 1, -1, 0, 0.5, 0, 0.5,
+      -1, -1, 1, -1, 1, 0, 0, 0, -1, 0, 0, 1.5);
+    assert.ok(engine._g3_asset_material_set_shader(m, shader), 'material accepts custom shader');
+    assert.ok(engine._g3_asset_material_shader_release(shader), 'shader released');
+    assert.ok(!engine._g3_asset_material_shader_release(shader), 'double shader release rejected');
+    assert.ok(!engine._g3_asset_material_set_shader(m, shader), 'released shader rejected on material');
+    engine._g3_asset_release_material(m, engine._g3_asset_material_generation(m));
+
+    // Empty sources are rejected.
+    const empty = engine._malloc(SLICE_HEADER_BYTES);
+    writeSliceHeader(engine, empty, empty, 0);
+    assert.equal(engine._g3_asset_material_shader_create(empty, empty, empty), -1,
+      'empty shader sources rejected');
+    engine._free(empty);
+  } finally {
+    for (const h of headers) engine._free(h);
+    for (const p of slices) engine._free(p);
+  }
+
+  // Raw shader program: vertex+fragment stored; uniforms validated both in
+  // wasm (kind/len guards) and the backend (name chars, value counts).
+  const vs = enc.encode('attribute vec3 p;void main(){gl_Position=vec4(p,1.0);}');
+  const fs = enc.encode('void main(){gl_FragColor=vec4(1.0);}');
+  const vp = engine._malloc(vs.length), fp = engine._malloc(fs.length);
+  new Uint8Array(engine.HEAPU8.buffer, vp, vs.length).set(vs);
+  new Uint8Array(engine.HEAPU8.buffer, fp, fs.length).set(fs);
+  const vh = engine._malloc(SLICE_HEADER_BYTES), fh = engine._malloc(SLICE_HEADER_BYTES);
+  writeSliceHeader(engine, vh, vp, vs.length);
+  writeSliceHeader(engine, fh, fp, fs.length);
+  const raw = engine._g3_asset_raw_shader_create(vh, fh, 0);
+  assert.ok(raw >= 64, `raw shader id is offset (got ${raw})`);
+  const m2 = engine._g3_asset_material(0.5, 0.5, 0.5, 1, -1, 0, 0.5, 0, 0.5,
+    -1, -1, 1, -1, 1, 0, 0, 0, -1, 0, 0, 1.5);
+  assert.ok(engine._g3_asset_material_set_shader(m2, raw), 'material accepts raw shader id');
+
+  // Uniform plumbing: name + kind + values slices.
+  const uname = enc.encode('u_color');
+  const up = engine._malloc(uname.length);
+  new Uint8Array(engine.HEAPU8.buffer, up, uname.length).set(uname);
+  const uh = engine._malloc(SLICE_HEADER_BYTES);
+  writeSliceHeader(engine, uh, up, uname.length);
+  const vals = engine._malloc(16);
+  new Float32Array(engine.HEAPF32.buffer, vals, 4).set([1, 0.5, 0.25, 1]);
+  const vhh = engine._malloc(SLICE_HEADER_BYTES);
+  writeSliceHeader(engine, vhh, vals, 4);
+  try {
+    assert.ok(engine._g3_asset_raw_shader_uniform(raw, uh, 3, vhh), 'vec4 uniform accepted');
+    assert.ok(!engine._g3_asset_raw_shader_uniform(raw, uh, 99, vhh), 'unknown uniform kind rejected');
+    const short = engine._malloc(SLICE_HEADER_BYTES);
+    writeSliceHeader(engine, short, vals, 3); // 3 floats is not a vec4
+    assert.ok(!engine._g3_asset_raw_shader_uniform(raw, uh, 3, short), 'uniform value count mismatch rejected');
+    engine._free(short);
+    const longname = engine._malloc(70);
+    const eh = engine._malloc(SLICE_HEADER_BYTES);
+    writeSliceHeader(engine, eh, longname, 70);
+    assert.ok(!engine._g3_asset_raw_shader_uniform(raw, eh, 0, vhh), 'over-long uniform name rejected');
+    engine._free(longname); engine._free(eh);
+    // Sampler uniforms bind a live texture id or -1; bogus ids rejected.
+    assert.ok(engine._g3_asset_raw_shader_uniform_texture(raw, uh, -1), 'sampler cleared with -1');
+    assert.ok(!engine._g3_asset_raw_shader_uniform_texture(raw, uh, 999999),
+      'sampler rejects unknown texture');
+  } finally {
+    engine._free(up); engine._free(uh); engine._free(vals); engine._free(vhh);
+    engine._free(vh); engine._free(fh); engine._free(vp); engine._free(fp);
+  }
+  assert.ok(engine._g3_asset_raw_shader_release(raw), 'raw shader released');
+  assert.ok(!engine._g3_asset_raw_shader_release(raw), 'double raw shader release rejected');
+  assert.ok(!engine._g3_asset_material_set_shader(m2, raw), 'released raw shader rejected on material');
+  engine._g3_asset_release_material(m2, engine._g3_asset_material_generation(m2));
+}
+
+// --- environment map / remaining render-state setters ---
+{
+  // set_environment_map has no id guard by design (stores the slot); it must
+  // not trap on out-of-range ids because no texture exists headless.
+  engine._g3_asset_environment_map(-1, 1);
+  engine._g3_asset_environment_map(999999, 0.5);
+  engine._g3_asset_environment_map(-1, 0);
+  assert.ok(!engine._g3_asset_environment_lighting(0.5, -0.1, 0.5, 0, 0, 0, 1),
+    'negative sky component rejected');
+  assert.ok(!engine._g3_asset_environment_lighting(0.5, 0.5, 0.5, 0, NaN, 0, 1),
+    'NaN ground component rejected');
+  assert.ok(!engine._g3_asset_environment_lighting(0.5, 0.5, 0.5, 0, 0, 0, Infinity),
+    'infinite environment intensity rejected');
+  assert.ok(engine._g3_asset_environment_lighting(0.4, 0.5, 0.6, 0.2, 0.2, 0.3, 1),
+    'valid hemisphere accepted');
+  // Remaining void render-state setters must not trap.
+  engine._g3_asset_output_srgb(0);
+  engine._g3_asset_fxaa(1);
+  engine._g3_asset_background(0, 0, 0, 1);
+  engine._g3_asset_ambient(0.1, 0.1, 0.1, 0.5);
+  engine._g3_asset_fog(0.5, 0.6, 0.7, 0.02);
+}
+
 // --- physics world against the real wasm (exercises _sliceArg read-back) ---
 const world = new PhysicsWorld(engine);
 const bodyNode = engine._g3_asset_node(-1, -1);
@@ -866,6 +1046,88 @@ assert.equal(world.waterLevel, null, 'waterLevel cleared');
   assert.throws(() => world.setWaterLevel(NaN), /water level/, 'NaN water level rejected');
 }
 
+// --- raw g3_phys_* exports: argument guards the JS facade never sends ---
+{
+  // Timestep bounds at the wasm boundary.
+  assert.ok(!engine._g3_phys_set_timestep(0), 'timestep 0 rejected');
+  assert.ok(!engine._g3_phys_set_timestep(-0.5), 'negative timestep rejected');
+  assert.ok(!engine._g3_phys_set_timestep(1.5), 'timestep > 1 rejected');
+  assert.ok(engine._g3_phys_set_timestep(0.25), 'timestep 0.25 accepted');
+  engine._g3_phys_set_timestep(1 / 60);
+
+  // ColliderDesc constructors reject bad shapes before allocating a body.
+  const nn = engine._g3_asset_node(-1, -1);
+  assert.equal(engine._g3_phys_body_cuboid(nn, -0.5, 0.5, 0.5, 1), -1, 'negative cuboid half extent rejected');
+  assert.equal(engine._g3_phys_body_cuboid(nn, 0.5, 0.5, 0.5, -1), -1, 'negative mass rejected');
+  assert.equal(engine._g3_phys_body_ball(nn, 0, 1), -1, 'zero ball radius rejected');
+  assert.equal(engine._g3_phys_body_ball(nn, NaN, 1), -1, 'NaN ball radius rejected');
+  assert.equal(engine._g3_phys_body_capsule(nn, -0.5, 0.5, 1), -1, 'negative capsule half length rejected');
+  assert.equal(engine._g3_phys_body_ball(-1, 0.5, 1), -1, 'body on node -1 rejected');
+  assert.equal(engine._g3_phys_body_ball(nn, 0.5, NaN), -1, 'NaN mass rejected');
+
+  // mass == 0 creates a fixed body; mass > 0 dynamic.
+  const fixedId = engine._g3_phys_body_ball(nn, 0.4, 0);
+  assert.ok(fixedId >= 0, 'fixed ball body created');
+  assert.ok(!engine._g3_phys_body_dynamic(fixedId) && !engine._g3_phys_body_kinematic(fixedId),
+    'mass-0 body is neither dynamic nor kinematic');
+  assert.equal(engine._g3_phys_body_mass(fixedId), 0, 'fixed body mass reads 0');
+  const dynId = engine._g3_phys_body_cuboid(nn, 0.4, 0.4, 0.4, 2);
+  assert.ok(engine._g3_phys_body_dynamic(dynId), 'mass>0 body is dynamic');
+
+  // Read-back slices must hold at least 3 floats (contacts 9, raycast 8).
+  const small = engine._malloc(8 * 4);
+  const sh = engine._malloc(SLICE_HEADER_BYTES);
+  try {
+    writeSliceHeader(engine, sh, small, 2);
+    assert.ok(!engine._g3_phys_body_pos(dynId, sh), 'body_pos rejects 2-float slice');
+    assert.ok(!engine._g3_phys_body_vel(dynId, sh), 'body_vel rejects 2-float slice');
+    assert.ok(!engine._g3_phys_body_angvel(dynId, sh), 'body_angvel rejects 2-float slice');
+    assert.ok(!engine._g3_phys_body_rot(dynId, sh), 'body_rot rejects 2-float slice');
+    writeSliceHeader(engine, sh, small, 8);
+    assert.ok(!engine._g3_phys_contact(0, sh), 'contact rejects 8-float slice (needs 9)');
+    writeSliceHeader(engine, sh, small, 7);
+    assert.ok(!engine._g3_phys_raycast(0, 5, 0, 0, -1, 0, 10, sh), 'raycast rejects 7-float slice (needs 8)');
+    assert.ok(!engine._g3_phys_raycast_filtered(0, 5, 0, 0, -1, 0, 10, -1, sh),
+      'filtered raycast rejects short slice');
+    // Out-of-range ids and counts fail cleanly.
+    writeSliceHeader(engine, sh, small, 9);
+    assert.ok(!engine._g3_phys_contact(999999, sh), 'contact rejects out-of-range index');
+    assert.ok(!engine._g3_phys_body_pos(999999, sh), 'body_pos rejects bad id');
+    assert.ok(!engine._g3_phys_body_dynamic(999999) && !engine._g3_phys_body_kinematic(999999),
+      'type queries reject bad id');
+    assert.ok(!engine._g3_phys_body_is_sleeping(999999), 'is_sleeping rejects bad id');
+    assert.ok(!engine._g3_phys_body_sleep(999999) && !engine._g3_phys_body_wake(999999),
+      'sleep/wake reject bad id');
+    assert.ok(!engine._g3_phys_body_remove(999999), 'remove rejects bad id');
+    assert.equal(engine._g3_phys_body_mass(999999), 0, 'mass of bad id reads 0');
+    // Fixed bodies reject dynamic-only ops at the wasm layer too.
+    assert.ok(!engine._g3_phys_body_apply_impulse(fixedId, 0, 1, 0), 'impulse on fixed body rejected');
+    assert.ok(!engine._g3_phys_body_add_force(fixedId, 0, 1, 0), 'force on fixed body rejected');
+    assert.ok(!engine._g3_phys_body_apply_torque(fixedId, 0, 1, 0), 'torque on fixed body rejected');
+    assert.ok(!engine._g3_phys_body_sleep(fixedId), 'sleep on fixed body rejected');
+    // Force/torque accumulate on dynamic bodies and reset cleanly.
+    assert.ok(engine._g3_phys_body_add_force(dynId, 0, 10, 0), 'force accepted on dynamic body');
+    assert.ok(engine._g3_phys_body_apply_torque(dynId, 0, 0, 5), 'torque accepted on dynamic body');
+    assert.ok(engine._g3_phys_body_reset_force(dynId) && engine._g3_phys_body_reset_torque(dynId),
+      'force/torque reset');
+    // set_mass flips dynamic<->fixed; sync pulls the node pose back.
+    assert.ok(engine._g3_phys_body_set_mass(dynId, 0), 'set_mass to 0 accepted');
+    assert.ok(!engine._g3_phys_body_dynamic(dynId), 'mass-0 body no longer dynamic');
+    assert.ok(engine._g3_phys_body_set_mass(dynId, 2), 'set_mass restores dynamic');
+    assert.ok(engine._g3_phys_body_sync(dynId), 'body_sync accepted');
+    // raycast_filtered honours the exclude id.
+    writeSliceHeader(engine, sh, small, 8);
+    const f32 = () => new Float32Array(engine.HEAPF32.buffer, small, 8);
+    const anyHit = engine._g3_phys_raycast(0, 50, 0, 0, -1, 0, 100, sh);
+    const hitBody = anyHit ? f32()[0] : -1;
+    const filtered = engine._g3_phys_raycast_filtered(0, 50, 0, 0, -1, 0, 100, dynId, sh);
+    if (filtered) assert.notEqual(f32()[0], dynId, 'filtered raycast never returns the excluded body');
+    if (hitBody === dynId) assert.ok(filtered, 'exclusion reveals the next body behind it');
+  } finally {
+    engine._free(small); engine._free(sh);
+  }
+}
+
 // world.clear() empties the sim; bodies can still be created after.
 world.clear();
 assert.equal(world.contacts().length, 0, 'clear empties contacts');
@@ -898,5 +1160,5 @@ world.dispose();
     'orphaned child keeps released parent transform (5 + 1)');
 }
 
-console.log('asset bridge E2E checks passed (nodes, materials, camera/lights/shadows/render-state, world compose, matrix16/bulk/element/clamp, physics gravity/collision/raycast/impulse/force/torque/water/velocity/events/sleep/kinematic/body-types/clear)');
+console.log('asset bridge E2E checks passed (nodes, materials+shaders, camera/lights/shadows/render-state, mesh/render-target guards, world compose, matrix16/bulk/element/clamp, physics gravity/collision/raycast/impulse/force/torque/water/velocity/events/sleep/kinematic/body-types/raw-exports/clear)');
 process.exit(0);
