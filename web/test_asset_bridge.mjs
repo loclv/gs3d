@@ -106,6 +106,20 @@ try {
 assert.deepEqual(readNodeWorld(engine, child).local.slice(12, 15), [1, 2, 3], 'bulk local[0]');
 assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6], 'bulk local[1]');
 
+// --- single-element matrix write: matrix(id, index, value) hits local_matrix.m[index] ---
+{
+  const mm = engine._g3_asset_node(-1, -1);
+  engine._g3_asset_matrix(mm, 12, 9.5);
+  engine._g3_asset_matrix(mm, 13, 8.5);
+  engine._g3_asset_matrix(mm, 14, 7.5);
+  const { local } = readNodeWorld(engine, mm);
+  assert.deepEqual(local.slice(12, 15), [9.5, 8.5, 7.5], 'element-wise local translation');
+  const gen = engine._g3_asset_node_generation(mm);
+  const epoch = engine._g3_asset_scene_epoch();
+  assert.ok(engine._g3_asset_node_release(mm, gen, epoch), 'scratch node released');
+  assert.ok(!engine._g3_asset_node_valid(mm, gen, epoch), 'released node invalid');
+}
+
 // (Mesh creation goes through the GL backend — g3p_* calls — even for the
 // begin/vertex/triangle path, so it cannot run headless; the browser
 // reference tests cover it.)
@@ -135,6 +149,24 @@ assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6
   assert.ok(engine._g3_asset_light_point(0, 5, 0, 1, 0.8, 0.6, 20), 'point light');
   assert.equal(engine._g3_asset_lights_active(), set, 'light set is active');
   assert.ok(engine._g3_asset_lights_release(set), 'light set released');
+
+  // Camera update / view offset / remove.
+  assert.ok(engine._g3_asset_camera_update(cam, 0, 6, 9, 0, 0, 0, 0, 1, 0,
+    60, 1.5, 0, 10, 0.1, 100), 'camera update');
+  assert.ok(engine._g3_asset_camera_view_offset(cam, 1920, 1080, 0, 0, 960, 540), 'camera view offset');
+  assert.ok(engine._g3_asset_camera_remove(cam), 'camera removed');
+
+  // Render state setters.
+  engine._g3_asset_output_srgb(1);
+  assert.ok(engine._g3_asset_tone_mapping(1), 'tone mapping mode accepted');
+  assert.ok(!engine._g3_asset_tone_mapping(99), 'tone mapping rejects bad mode');
+  assert.ok(engine._g3_asset_exposure(1.2), 'exposure accepted');
+  assert.ok(!engine._g3_asset_exposure(99), 'exposure rejects out of range');
+  engine._g3_asset_fxaa(1);
+  assert.ok(engine._g3_asset_environment_lighting(0.2, 0.5, 1.0, 0.1, 0.1, 0.15, 1.0), 'environment lighting');
+  assert.ok(engine._g3_asset_environment_rotation(0.75), 'environment rotation');
+  assert.ok(engine._g3_asset_shadow_resolution(1024), 'shadow resolution');
+  assert.ok(engine._g3_asset_shadow_filter_radius(2), 'shadow filter radius');
 }
 
 // --- material extensions on the material created above ---
@@ -151,6 +183,9 @@ assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6
   assert.ok(engine._g3_asset_material_uv_transform(m, 0, 0, 0, 1, 1, 0, 7), 'uv transform slot 7');
   assert.ok(!engine._g3_asset_material_uv_transform(m, 0, 0, 0, 1, 1, 0, 8), 'uv transform rejects texcoord 8');
   assert.ok(engine._g3_asset_material_user(m, 0, 0.5, 0.25, 0.125, 1), 'user uniform slot');
+  assert.ok(engine._g3_asset_material_clearcoat(m, 0.5, 0.3, -1, -1, -1, 0.5), 'clearcoat');
+  assert.ok(engine._g3_asset_material_sheen(m, 1, 0.5, 0.2, 0.4, -1, -1), 'sheen');
+  assert.ok(engine._g3_asset_material_anisotropy(m, 0.7, 0.3, -1), 'anisotropy');
   assert.ok(engine._g3_asset_release_material(m, gen), 'material release');
   assert.ok(!engine._g3_asset_material_valid(m, gen), 'released material invalid');
 }
@@ -246,6 +281,79 @@ for (let i = 0; i < 200; i++) {
 }
 assert.ok(startedCount > 0, `collisionStarted fired (${startedCount} pairs)`);
 
+// Contact records carry normal/point/penetration.
+{
+  const cs = world.contacts();
+  assert.ok(cs.length > 0, 'contacts present after landing');
+  for (const c of cs) {
+    assert.equal(c.normal.length, 3, 'contact normal is vec3');
+    assert.equal(c.point.length, 3, 'contact point is vec3');
+    assert.ok(Number.isFinite(c.penetration), 'contact penetration finite');
+  }
+}
+
+// Teleport, rotate, torque, kinematic switching, removal.
+const mover = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [-5, 4, 0],
+});
+mover.setTranslation([3, 4, 0]);
+{
+  const t = mover.translation();
+  assert.ok(Math.abs(t[0] - 3) < 1e-3 && Math.abs(t[1] - 4) < 1e-3, 'setTranslation teleports');
+}
+mover.setRotation([0, 0, 0.5]);
+{
+  const r = mover.rotation();
+  assert.ok(Math.abs(r[2] - 0.5) < 1e-3, `setRotation euler z (got ${r[2]})`);
+}
+for (let i = 0; i < 30; i++) { mover.addTorque([0, 0, 20]); world.step(); }
+{
+  const av = mover.angvel();
+  assert.ok(Math.abs(av[2]) > 0.1, `torque spun body (angvel z=${av[2].toFixed(2)})`);
+}
+mover.setKinematic(true);
+assert.ok(mover.isKinematic() && !mover.isDynamic(), 'kinematic switch');
+mover.setKinematic(false);
+assert.ok(mover.isDynamic() && !mover.isKinematic(), 'dynamic switch back');
+mover.setMass(2);
+assert.ok(Math.abs(mover.mass() - 2) < 1e-6, 'setMass readback');
+mover.setFriction(0.5);
+mover.setRestitution(0.9);
+mover.applyImpulseAtPoint([0, 5, 0], [0, 0.4, 0]);
+
+const victim = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [8, 4, 0],
+});
+victim.remove();
+assert.throws(() => victim.translation(), /Unknown physics body/, 'removed body handle fails');
+
+// Water: submerged body is buoyed/dragged instead of free-falling.
+world.setWaterLevel(2);
+assert.equal(world.waterLevel, 2, 'water level set');
+const swimmer = world.addBody({
+  node: engine._g3_asset_node(-1, -1),
+  body: RigidBodyDesc.dynamic(),
+  collider: ColliderDesc.ball(0.4),
+  position: [-8, 2.2, 0],
+});
+for (let i = 0; i < 60; i++) world.step();
+const swimY = swimmer.translation()[1];
+assert.ok(swimY > 1.0, `buoyancy slowed the fall (y=${swimY.toFixed(2)})`);
+world.clearWater();
+assert.equal(world.waterLevel, null, 'water cleared');
+
+// Timestep setter round-trips and stepping still works.
+world.setTimestep(1 / 120);
+assert.equal(world.timestep, 1 / 120, 'timestep set');
+world.step();
+world.setTimestep(1 / 60);
+
 // Impulse kicks a resting body upward; excluded raycast skips it.
 const kicker = world.addBody({
   node: engine._g3_asset_node(-1, -1),
@@ -281,5 +389,5 @@ assert.ok(pushedX > -9.5, `force moved body (+${(pushedX + 10).toFixed(2)} m)`);
 
 world.dispose();
 
-console.log('asset bridge E2E checks passed (nodes, materials, camera/lights, world compose, matrix16/bulk, physics gravity/collision/raycast/impulse/force/sleep/kinematic/events)');
+console.log('asset bridge E2E checks passed (nodes, materials, camera/lights/render-state, world compose, matrix16/bulk/element, physics gravity/collision/raycast/impulse/force/torque/water/sleep/kinematic/events)');
 process.exit(0);
