@@ -162,4 +162,182 @@ const dance: Clip = {
   },
 };
 
-export const CLIPS: Clip[] = [idle, walk, wave, jump, dance];
+/** One squat rep: eccentric down, brief bottom hold, drive up, settle. */
+const squat: Clip = {
+  name: 'Squat',
+  duration: 2.4,
+  tracks: {
+    hips: {
+      position: [
+        k(0, zero()), k(0.55, [0, -0.32, 0], 'inOut'), k(0.95, [0, -0.32, 0], 'inOut'),
+        k(1.5, zero(), 'inOut'), k(2.4, zero()),
+      ],
+      rotation: [
+        k(0, zero()), k(0.55, d(10), 'inOut'), k(0.95, d(10), 'inOut'),
+        k(1.5, zero(), 'inOut'), k(2.4, zero()),
+      ],
+    },
+    kneeL: {
+      rotation: [
+        k(0, zero()), k(0.55, d(95), 'inOut'), k(0.95, d(95), 'inOut'),
+        k(1.5, zero(), 'inOut'), k(2.4, zero()),
+      ],
+    },
+    kneeR: {
+      rotation: [
+        k(0, zero()), k(0.55, d(95), 'inOut'), k(0.95, d(95), 'inOut'),
+        k(1.5, zero(), 'inOut'), k(2.4, zero()),
+      ],
+    },
+    hipL: {
+      rotation: [
+        k(0, zero()), k(0.55, d(-28), 'inOut'), k(0.95, d(-28), 'inOut'),
+        k(1.5, zero(), 'inOut'), k(2.4, zero()),
+      ],
+    },
+    hipR: {
+      rotation: [
+        k(0, zero()), k(0.55, d(-28), 'inOut'), k(0.95, d(-28), 'inOut'),
+        k(1.5, zero(), 'inOut'), k(2.4, zero()),
+      ],
+    },
+    torso: {
+      rotation: [
+        k(0, zero()), k(0.55, d(-8), 'inOut'), k(0.95, d(-8), 'inOut'),
+        k(1.5, zero(), 'inOut'), k(2.4, zero()),
+      ],
+    },
+    shoulderL: {
+      rotation: [
+        k(0, zero()), k(0.55, [-30, 0, -12], 'inOut'), k(0.95, [-30, 0, -12], 'inOut'),
+        k(1.5, zero(), 'inOut'), k(2.4, zero()),
+      ],
+    },
+    shoulderR: {
+      rotation: [
+        k(0, zero()), k(0.55, [-30, 0, 12], 'inOut'), k(0.95, [-30, 0, 12], 'inOut'),
+        k(1.5, zero(), 'inOut'), k(2.4, zero()),
+      ],
+    },
+    elbowL: { rotation: [k(0, d(-10)), k(0.55, d(-35), 'inOut'), k(0.95, d(-35), 'inOut'), k(1.5, d(-10), 'inOut'), k(2.4, d(-10))] },
+    elbowR: { rotation: [k(0, d(-10)), k(0.55, d(-35), 'inOut'), k(0.95, d(-35), 'inOut'), k(1.5, d(-10), 'inOut'), k(2.4, d(-10))] },
+    head: { rotation: [k(0, zero()), k(0.55, d(-6), 'inOut'), k(0.95, d(-6), 'inOut'), k(1.5, zero(), 'inOut'), k(2.4, zero())] },
+  },
+};
+
+/** Push-up: root pitches into a plank, elbows drive the rep, stand back up. */
+const pushup: Clip = {
+  name: 'Push-up',
+  duration: 3.6,
+  tracks: {
+    root: {
+      rotation: [
+        k(0, zero()), k(0.6, [82, 0, 0], 'inOut'), k(3.0, [82, 0, 0], 'inOut'),
+        k(3.6, zero(), 'inOut'),
+      ],
+    },
+    hips: {
+      // In plank the hips' local -Z lifts the body off the floor.
+      position: [
+        k(0, zero()), k(0.6, [0, 0, -0.42], 'inOut'), k(3.0, [0, 0, -0.42], 'inOut'),
+        k(3.45, zero(), 'inOut'), k(3.6, zero()),
+      ],
+      rotation: [
+        k(0, zero()), k(0.6, d(-4), 'inOut'), k(3.0, d(-4), 'inOut'),
+        k(3.6, zero(), 'inOut'),
+      ],
+    },
+    elbowL: {
+      rotation: [
+        k(0, d(-10)), k(0.8, d(-15), 'inOut'), k(1.0, d(-15), 'inOut'),
+        k(1.7, d(-78), 'inOut'), k(2.0, d(-78), 'inOut'),
+        k(2.7, d(-15), 'inOut'), k(3.6, d(-10), 'inOut'),
+      ],
+    },
+    elbowR: {
+      rotation: [
+        k(0, d(-10)), k(0.8, d(-15), 'inOut'), k(1.0, d(-15), 'inOut'),
+        k(1.7, d(-78), 'inOut'), k(2.0, d(-78), 'inOut'),
+        k(2.7, d(-15), 'inOut'), k(3.6, d(-10), 'inOut'),
+      ],
+    },
+    shoulderL: {
+      rotation: [
+        k(0, zero()), k(0.6, [12, 0, -8], 'inOut'), k(1.0, [12, 0, -8], 'inOut'),
+        k(1.7, [30, 0, -8], 'inOut'), k(2.0, [30, 0, -8], 'inOut'),
+        k(2.7, [12, 0, -8], 'inOut'), k(3.6, zero(), 'inOut'),
+      ],
+    },
+    shoulderR: {
+      rotation: [
+        k(0, zero()), k(0.6, [12, 0, 8], 'inOut'), k(1.0, [12, 0, 8], 'inOut'),
+        k(1.7, [30, 0, 8], 'inOut'), k(2.0, [30, 0, 8], 'inOut'),
+        k(2.7, [12, 0, 8], 'inOut'), k(3.6, zero(), 'inOut'),
+      ],
+    },
+    head: {
+      rotation: [
+        k(0, zero()), k(0.6, d(18), 'inOut'), k(3.0, d(18), 'inOut'),
+        k(3.6, zero(), 'inOut'),
+      ],
+    },
+    kneeL: { rotation: [k(0, zero()), k(0.6, d(12), 'inOut'), k(3.0, d(12), 'inOut'), k(3.6, zero(), 'inOut')] },
+    kneeR: { rotation: [k(0, zero()), k(0.6, d(12), 'inOut'), k(3.0, d(12), 'inOut'), k(3.6, zero(), 'inOut')] },
+  },
+};
+
+/** Sun-salutation lite: arms overhead, slow forward fold, halfway lift. */
+const yoga: Clip = {
+  name: 'Yoga',
+  duration: 4.8,
+  tracks: {
+    shoulderL: {
+      rotation: [
+        k(0, [0, 0, -160]), k(1.2, [0, 0, -160], 'inOut'),
+        k(2.0, [-75, 0, -25], 'inOut'), k(2.8, [-40, 0, -60], 'inOut'),
+        k(3.6, [0, 0, -160], 'inOut'), k(4.8, [0, 0, -160]),
+      ],
+    },
+    shoulderR: {
+      rotation: [
+        k(0, [0, 0, 160]), k(1.2, [0, 0, 160], 'inOut'),
+        k(2.0, [-75, 0, 25], 'inOut'), k(2.8, [-40, 0, 60], 'inOut'),
+        k(3.6, [0, 0, 160], 'inOut'), k(4.8, [0, 0, 160]),
+      ],
+    },
+    elbowL: { rotation: [k(0, d(-15)), k(2.0, d(-25), 'inOut'), k(2.8, d(-20), 'inOut'), k(3.6, d(-15), 'inOut'), k(4.8, d(-15))] },
+    elbowR: { rotation: [k(0, d(-15)), k(2.0, d(-25), 'inOut'), k(2.8, d(-20), 'inOut'), k(3.6, d(-15), 'inOut'), k(4.8, d(-15))] },
+    torso: {
+      rotation: [
+        k(0, zero()), k(1.2, zero(), 'inOut'),
+        k(2.0, d(58), 'inOut'), k(2.8, d(18), 'inOut'),
+        k(3.6, zero(), 'inOut'), k(4.8, zero()),
+      ],
+    },
+    head: {
+      rotation: [
+        k(0, zero()), k(1.2, zero(), 'inOut'),
+        k(2.0, d(32), 'inOut'), k(2.8, d(-12), 'inOut'),
+        k(3.6, zero(), 'inOut'), k(4.8, zero()),
+      ],
+    },
+    hips: {
+      position: [
+        k(0, [0, 0.02, 0]), k(1.2, [0, 0.02, 0], 'inOut'),
+        k(2.0, [0, -0.12, 0], 'inOut'), k(2.8, [0, -0.04, 0], 'inOut'),
+        k(3.6, [0, 0.02, 0], 'inOut'), k(4.8, [0, 0.02, 0]),
+      ],
+      rotation: [
+        k(0, zero()), k(1.2, zero(), 'inOut'),
+        k(2.0, d(6), 'inOut'), k(2.8, d(2), 'inOut'),
+        k(3.6, zero(), 'inOut'), k(4.8, zero()),
+      ],
+    },
+    kneeL: { rotation: [k(0, zero()), k(2.0, d(22), 'inOut'), k(2.8, d(12), 'inOut'), k(3.6, zero(), 'inOut'), k(4.8, zero())] },
+    kneeR: { rotation: [k(0, zero()), k(2.0, d(22), 'inOut'), k(2.8, d(12), 'inOut'), k(3.6, zero(), 'inOut'), k(4.8, zero())] },
+    hipL: { rotation: [k(0, zero()), k(2.0, d(-14), 'inOut'), k(2.8, d(-6), 'inOut'), k(3.6, zero(), 'inOut'), k(4.8, zero())] },
+    hipR: { rotation: [k(0, zero()), k(2.0, d(-14), 'inOut'), k(2.8, d(-6), 'inOut'), k(3.6, zero(), 'inOut'), k(4.8, zero())] },
+  },
+};
+
+export const CLIPS: Clip[] = [idle, walk, wave, jump, dance, squat, pushup, yoga];
