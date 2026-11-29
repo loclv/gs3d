@@ -1961,7 +1961,65 @@ function buildTestGLB() {
   await renderer.compileAsync(scene, new THREE.PerspectiveCamera());
 }
 
+{
+  // Bulk matrix path: _g3_asset_matrix16_bulk receives two slice-header
+  // pointers, each the packed wasm layout {u32 data @0, u64 len @4} — the
+  // exact ABI whose misuse collapsed every node to the origin. The mock
+  // decodes the headers so the test verifies what wasm would read.
+  const engine = createMockEngine();
+  engine.HEAPF32 = new Float32Array(engine.HEAPU8.buffer);
+  const bulkCalls = [];
+  engine._g3_asset_matrix16_bulk = (nodesHdr, matsHdr) => {
+    const dv = new DataView(engine.HEAPU8.buffer);
+    const nData = dv.getUint32(nodesHdr, true);
+    const nLen = Number(dv.getBigUint64(nodesHdr + 4, true));
+    const mData = dv.getUint32(matsHdr, true);
+    const mLen = Number(dv.getBigUint64(matsHdr + 4, true));
+    assert.equal(mLen, nLen * 16, 'matrix slice len is 16 floats per node');
+    bulkCalls.push({
+      ids: Array.from(new Int32Array(engine.HEAPU8.buffer, nData, nLen)),
+      mats: Array.from(new Float32Array(engine.HEAPU8.buffer, mData, mLen)),
+    });
+  };
+  const renderer = new THREE.WebGPURenderer({ canvas: createCanvas(), engine });
+  await renderer.init();
+  const scene = new THREE.Scene();
+  const hasTranslation = (mats, p) => mats.some((_, i) =>
+    i % 16 === 12 && Math.abs(mats[i] - p[0]) < 1e-6 &&
+    Math.abs(mats[i + 1] - p[1]) < 1e-6 && Math.abs(mats[i + 2] - p[2]) < 1e-6);
 
+  // Scene graph: >=3 changed nodes take the deferred bulk flush.
+  const positions = [[1, 0, 0], [0, 2, 0], [0, 0, 3]];
+  for (const p of positions) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    m.position.set(...p);
+    scene.add(m);
+  }
+  renderer.render(scene, new THREE.PerspectiveCamera());
+  assert.ok(bulkCalls.length >= 1, 'scene graph uses matrix16_bulk');
+  const sceneIds = new Set();
+  const sceneMats = [];
+  for (const c of bulkCalls) { c.ids.forEach(i => sceneIds.add(i)); sceneMats.push(...c.mats); }
+  assert.ok(sceneIds.size >= 3, 'bulk covers the moved nodes');
+  for (const p of positions) {
+    assert.ok(hasTranslation(sceneMats, p), `bulk matrix carries translation ${p}`);
+  }
+
+  // InstancedMesh: per-instance matrices flush through the same export.
+  const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial(), 4);
+  const ip = [[4, 0, 0], [0, 5, 0], [0, 0, 6], [7, 8, 9]];
+  ip.forEach((p, i) => inst.setMatrixAt(i, new THREE.Matrix4().makeTranslation(...p)));
+  scene.add(inst);
+  bulkCalls.length = 0;
+  renderer.render(scene, new THREE.PerspectiveCamera());
+  assert.equal(bulkCalls.length, 1, 'instanced sync makes one bulk call');
+  assert.equal(bulkCalls[0].ids.length, 4, 'one matrix per instance');
+  assert.equal(bulkCalls[0].mats.length, 64, '16 floats per instance');
+  for (const p of ip) {
+    assert.ok(hasTranslation(bulkCalls[0].mats, p), `instance matrix carries translation ${p}`);
+  }
+}
 
 {
   // Animation: keyframe tracks, property bindings, mixer loop modes.
