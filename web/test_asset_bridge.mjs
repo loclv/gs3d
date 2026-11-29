@@ -356,6 +356,21 @@ assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6
   assert.ok(!engine._g3_asset_node_release(n, gen, epoch + 1), 'release wrong epoch rejected');
   assert.ok(engine._g3_asset_node_valid(n, gen, epoch), 'node still live after rejected releases');
   assert.equal(engine._g3_asset_node(-1, -1) >= 0, true, 'fresh node created');
+  // Bad mesh/parent ids return -1 instead of trapping inside g3::node().
+  assert.equal(engine._g3_asset_node(-5, -1), -1, 'node rejects negative mesh id');
+  assert.equal(engine._g3_asset_node(999999, -1), -1, 'node rejects out-of-range mesh id');
+  assert.equal(engine._g3_asset_node(-1, 999999), -1, 'node rejects unknown parent id');
+  assert.equal(engine._g3_asset_node_parent(-1), -1, 'node_parent(-1) reads as root');
+  assert.equal(engine._g3_asset_node_parent(999999), -1, 'node_parent rejects bad id');
+  // Setters no-op on dead ids and out-of-range matrix indices.
+  engine._g3_asset_matrix(-1, 0, 1);
+  engine._g3_asset_matrix(n, 16, 1);
+  engine._g3_asset_matrix16(-1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+  engine._g3_asset_node_material(-1, 0);
+  engine._g3_asset_node_material(n, 999999); // unknown material id ignored
+  const dead = engine._g3_asset_node(-1, -1);
+  engine._g3_asset_node_release(dead, engine._g3_asset_node_generation(dead), epoch);
+  engine._g3_asset_matrix16(dead, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
   const outPtr = engine._malloc(128);
   const hdr = engine._malloc(SLICE_HEADER_BYTES);
   try {
@@ -374,23 +389,32 @@ assert.deepEqual(readNodeWorld(engine, grandchild).local.slice(12, 15), [4, 5, 6
 // count are ignored.
 {
   const only = engine._g3_asset_node(-1, -1);
-  const np = engine._malloc(4);
-  const mp = engine._malloc(128);
+  const np = engine._malloc(16);
+  const mp = engine._malloc(256);
   const hp = engine._malloc(32);
   try {
     new Int32Array(engine.HEAPU8.buffer, np, 1).set([only]);
-    const mats = new Float32Array(engine.HEAPU8.buffer, mp, 32);
+    const mats = new Float32Array(engine.HEAPU8.buffer, mp, 48);
     mats.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 8, 8, 8, 1], 0);
     mats.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 9, 9, 9, 1], 16);
+    mats.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 7, 7, 7, 1], 32);
     const hd = new DataView(engine.HEAPU8.buffer, hp, 32);
     hd.setUint32(0, np, true); hd.setBigUint64(4, 1n, true);
     hd.setUint32(16, mp, true); hd.setBigUint64(20, 32n, true);
     engine._g3_asset_matrix16_bulk(hp, hp + 16); // must not throw
+    // Dead ids in the node list are skipped, not trapped on; the live node
+    // still receives its (third) matrix.
+    new Int32Array(engine.HEAPU8.buffer, np, 3).set([-1, 999999, only]);
+    hd.setBigUint64(4, 3n, true);
+    hd.setBigUint64(20, 48n, true);
+    engine._g3_asset_matrix16_bulk(hp, hp + 16); // must not throw
   } finally {
     engine._free(np); engine._free(mp); engine._free(hp);
   }
-  assert.deepEqual(readNodeWorld(engine, only).local.slice(12, 15), [8, 8, 8],
-    'bulk uses only the first matrix for one node');
+  // The second pass wrote the third matrix to the live node and skipped
+  // the dead ids without trapping.
+  assert.deepEqual(readNodeWorld(engine, only).local.slice(12, 15), [7, 7, 7],
+    'bulk skips dead ids and still writes the live one');
 }
 
 // --- node lifecycle (on a scratch node — child/grandchild stay live) ---

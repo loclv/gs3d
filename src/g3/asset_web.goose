@@ -11,6 +11,13 @@ import g3.render;
 var asset_vertices: g3::Vertex[>..];
 var asset_indices: u32[>..];
 
+// Live scene-node check for the setters below: g3::node() traps on an
+// out-of-range or freed slot, and the world-compose pass trusts parent
+// links, so every entry point validates before touching g_nodes.
+fn asset_node_live(id: i32) -> bool {
+    return g3::node_handle_valid(g3::node_handle(id));
+}
+
 export fn g3_asset_mesh_begin() {
     asset_vertices.clear();
     asset_indices.clear();
@@ -57,21 +64,29 @@ export fn g3_asset_mesh_generation(id: i32) -> i32 { return g3::mesh_handle(id).
 export fn g3_asset_mesh_valid(id: i32, generation: i32) -> bool { return g3::mesh_handle_valid(g3::MeshHandle { id: id, generation: generation }); }
 export fn g3_asset_release_mesh(id: i32, generation: i32) -> bool { return g3::mesh_asset_release_handle(g3::MeshHandle { id: id, generation: generation }); }
 export fn g3_asset_node(mesh: i32, parent: i32) -> i32 {
+    guard parent == -1 || asset_node_live(parent) else { return -1; }
     let id = g3::node_asset_add(mesh);
+    guard id >= 0 else { return -1; }
     let n .= g3::node(id);
     n.parent = parent;
     n.local_matrix = g3::mat4_identity();
     n.use_local_matrix = true;
     return id as i32;
 }
-export fn g3_asset_matrix(id: i32, index: i32, value: f32) { g3::node(id).local_matrix.m[index] = value; }
+export fn g3_asset_matrix(id: i32, index: i32, value: f32) {
+    guard asset_node_live(id) && index >= 0 && index < 16 else { return; }
+    g3::node(id).local_matrix.m[index] = value;
+}
 export fn g3_asset_node_world(id: i32, out: f32[:]) -> bool {
     guard id >= 0 && id < g3::node_count() as i32 && out.len >= 32 else { return false; }
     let n = g3::node(id);
     for i in 16 { out[i] = n.world.m[i]; out[16 + i] = n.local_matrix.m[i]; }
     return true;
 }
-export fn g3_asset_node_parent(id: i32) -> i32 { return g3::node(id).parent; }
+export fn g3_asset_node_parent(id: i32) -> i32 {
+    guard asset_node_live(id) else { return -1; }
+    return g3::node(id).parent;
+}
 export fn g3_asset_matrix16(
     id: i32,
     m0: f32, m1: f32, m2: f32, m3: f32,
@@ -79,6 +94,7 @@ export fn g3_asset_matrix16(
     m8: f32, m9: f32, m10: f32, m11: f32,
     m12: f32, m13: f32, m14: f32, m15: f32,
 ) {
+    guard asset_node_live(id) else { return; }
     let n .= g3::node(id);
     n.local_matrix.m[0] = m0; n.local_matrix.m[1] = m1; n.local_matrix.m[2] = m2; n.local_matrix.m[3] = m3;
     n.local_matrix.m[4] = m4; n.local_matrix.m[5] = m5; n.local_matrix.m[6] = m6; n.local_matrix.m[7] = m7;
@@ -92,6 +108,7 @@ export fn g3_asset_matrix16_bulk(nodes: i32[:], mats: f32[:]) {
     var count = nodes.len;
     if mats.len / 16 < count { count = mats.len / 16; }
     for i in count {
+        guard asset_node_live(nodes[i]) else { continue; }
         let n .= g3::node(nodes[i]);
         let base = i * 16;
         for k in 16 { n.local_matrix.m[k] = mats[base + k]; }
@@ -184,7 +201,10 @@ export fn g3_asset_material_uv_transform(id: i32, slot: i32, offset_x: f32, offs
     else { return false; }
     return true;
 }
-export fn g3_asset_node_material(node: i32, material: i32) { g3::node(node).material = material; }
+export fn g3_asset_node_material(node: i32, material: i32) {
+    guard asset_node_live(node) && (material == -1 || g3::material_valid(material)) else { return; }
+    g3::node(node).material = material;
+}
 export fn g3_asset_material_generation(id: i32) -> i32 { return g3::material_handle(id).generation; }
 export fn g3_asset_material_valid(id: i32, generation: i32) -> bool { return g3::material_handle_valid(g3::MaterialHandle { id: id, generation: generation }); }
 export fn g3_asset_release_material(id: i32, generation: i32) -> bool { return g3::material_asset_release(g3::MaterialHandle { id: id, generation: generation }); }
