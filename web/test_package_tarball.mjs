@@ -19,9 +19,10 @@ const env = {
 try {
   await mkdir(packDir);
   await mkdir(consumerDir);
-  const packed = JSON.parse(execFileSync('npm', [
+  const packResults = JSON.parse(execFileSync('npm', [
     'pack', '--json', '--pack-destination', packDir,
-  ], { cwd: packageDir, env, encoding: 'utf8' }))[0];
+  ], { cwd: packageDir, env, encoding: 'utf8' }));
+  const packed = Array.isArray(packResults) ? packResults[0] : Object.values(packResults)[0];
   const paths = new Set(packed.files.map(file => file.path));
   assert.ok(paths.has('assets.js') && paths.has('assets.d.ts'));
   assert.ok(paths.has('orbit-controls.js') && paths.has('orbit-controls.d.ts'));
