@@ -527,7 +527,7 @@ async function gpuRenderer(canvas) {
   if (!ext.has('EXT_color_buffer_float') && !ext.has('EXT_color_buffer_half_float')) throw new Error('no float render targets');
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const isGs3d = typeof renderer.init === 'function', OUT = isGs3d ? '' : OUT_THREE;
-  if (isGs3d) await renderer.init();   // gs3d: start the engine before the first target or frame
+  if (isGs3d) await renderer.init();   // goose3d: start the engine before the first target or frame
   canvas.addEventListener('webglcontextrestored', () => location.reload());
   camera.position.set(6.4 * Math.cos(0.34) * Math.sin(0.62), 0.55 + 6.4 * Math.sin(0.34), 6.4 * Math.cos(0.34) * Math.cos(0.62));
   const controls = new OrbitControls(camera, canvas);

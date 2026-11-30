@@ -3,7 +3,7 @@
 Create and review models as TypeScript source. The built-in authoring helpers
 write glTF 2.0 GLB files directly, so this workflow does not need Blender,
 desktop automation, third-party npm packages, or hand-calculated buffer offsets.
-The output loads through the existing `gs3d` asset API and reference viewer.
+The output loads through the existing `goose3d` asset API and reference viewer.
 
 ## Build the reference model
 

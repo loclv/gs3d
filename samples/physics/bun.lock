@@ -5,7 +5,7 @@
     "": {
       "name": "rsbuild-project",
       "dependencies": {
-        "gs3d": "file:../../web",
+        "goose3d": "file:../../web",
       },
       "devDependencies": {
         "@rsbuild/core": "^2.3.5",
@@ -189,7 +189,7 @@
 
     "get-tsconfig": ["get-tsconfig@5.0.0-beta.6", "", { "dependencies": { "resolve-pkg-maps": "^1.0.0" } }, "sha512-X6fBC0pmImC70gvX2zm56go9hx0MyoGVdG0tUCkg/D+Xnh5TJsOZ7iDbOdI3PvmtrDxnu1YdDufpK2QJX1Meqw=="],
 
-    "gs3d": ["gs3d@file:../../web", { "devDependencies": { "tsdown": "^0.23.7", "typescript": "^7.0.2" } }],
+    "goose3d": ["goose3d@file:../../web", { "devDependencies": { "tsdown": "^0.23.7", "typescript": "^7.0.2" } }],
 
     "hookable": ["hookable@6.1.2", "", {}, "sha512-+abwxtiEA52GCVIsQqut3S/uKTbUwYIp4Pe/vv+6py5XiXBCqMZHg6pA6Y5qhgLSEys0/cYuPbO0z1QFj5ZCmg=="],
 

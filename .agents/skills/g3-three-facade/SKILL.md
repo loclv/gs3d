@@ -5,8 +5,8 @@ description: Use when editing or extending the Three.js-compatible browser facad
 
 # The Three.js facade (`web/src/three/` → `web/three.js`)
 
-The `gs3d` npm package exposes a Three.js-compatible API (`gs3d/three` and
-`gs3d/webgpu`) compiled from modular TypeScript sources under `web/src/three/`
+The `goose3d` npm package exposes a Three.js-compatible API (`goose3d/three` and
+`goose3d/webgpu`) compiled from modular TypeScript sources under `web/src/three/`
 into the published ESM entry point `web/three.js`.
 
 ## Module map

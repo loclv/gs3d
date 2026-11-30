@@ -46,7 +46,7 @@ No GL call, no window, no file I/O appears anywhere in `src/g3/`.
 | `src/g3/scene.goose` | `Node` arena (handles are `i64` indices), `Camera`, parent hierarchy + `node_update_worlds`, orbit camera |
 | `src/g3/physics{,_solver,_contacts,_query}.goose` | rigid-body solver split in four: core (bodies, pose bridge), solver (step, broadphase, impulses), contacts (SAT/manifolds), queries (contacts, raycasts) |
 | `src/g3/rapier.goose` | RapierPhysics-style facade over `g3.physics` |
-| `src/g3/physics_web.goose` | `g3_phys_*` wasm exports for the `gs3d/physics` package module (gs3d host only) |
+| `src/g3/physics_web.goose` | `g3_phys_*` wasm exports for the `goose3d/physics` package module (gs3d host only) |
 | `src/g3/sound.goose`, `src/g3/sound_wav.goose`, `src/g3/sound_neural.goose` | procedural mono/stereo PCM synth (thump/tone/noise/math-waveform/learned-impact voices, scheduling delay, voice steal, presets), `sound_contacts` physics-impact bridge, master volume/echo/reverb/soft-clip, pending/commit streaming, 16-bit WAV export via `os`; `sound_neural.goose` is generated coefficients for the learned voice (`tools/train_sound.py`) |
 | `src/g3/collision.goose`, `src/g3/picking.goose` | swept segment/sphere tests, raycast picking |
 | `src/g3/render.goose` | per frame: view/proj, frustum, cull loop, `pack_item`/`sort_key`, sort, submit; `Stats`; lighting setters |
@@ -69,7 +69,7 @@ No GL call, no window, no file I/O appears anywhere in `src/g3/`.
 | `src/game_web.goose` | `platform/g3_web.c` | Beacon Run browser build (`--game`) |
 | `src/siege_web.goose` | `platform/g3_web.c` | Rift Siege browser build (`--siege`) |
 | `src/viewer_web.goose` | `platform/g3_web.c` | model viewer (`--viewer`) and animation benchmark (`--animation-benchmark`) |
-| `src/gs3d_web.goose` | `platform/g3_web.c` | `gs3d` package facade build (`--gs3d`) |
+| `src/gs3d_web.goose` | `platform/g3_web.c` | `goose3d` package facade build (`--gs3d`) |
 | `src/benchmark_web.goose` | `platform/g3_web.c` + `g3_webgpu.c` | draw-call benchmark (`--benchmark`) |
 | `src/reference_web.goose` | `platform/g3_web.c` | WebGL API reference checks (`--reference-checks`) |
 

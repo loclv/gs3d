@@ -168,7 +168,7 @@ export class FileLoader extends Loader {
     if (mimeType) headers['Accept'] = mimeType;
     fetch(resolved, { headers, credentials: this.withCredentials ? 'include' : 'same-origin' })
       .then(response => {
-        if (!response.ok) throw new Error(`gs3d: failed to fetch '${resolved}' (${response.status})`);
+        if (!response.ok) throw new Error(`goose3d: failed to fetch '${resolved}' (${response.status})`);
         if (onProgress && response.body) {
           // Stream progress when the body supports it.
           const total = Number(response.headers.get('content-length')) || 0;

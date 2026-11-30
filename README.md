@@ -11,12 +11,12 @@ See [Getting started](docs/getting-started.md) for prerequisites, native renderi
 
 ## Three.js-compatible interface
 
-The browser package provides a Three.js-style facade at `gs3d/three` (also
-available as `gs3d/webgpu`). For applications using the supported subset, change
+The browser package provides a Three.js-style facade at `goose3d/three` (also
+available as `goose3d/webgpu`). For applications using the supported subset, change
 the import and initialize the renderer before rendering:
 
 ```js
-import * as THREE from 'gs3d/three';
+import * as THREE from 'goose3d/three';
 
 const canvas = document.createElement('canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -36,7 +36,7 @@ lights, textures, raycasting, and orbit controls. It is a **subset**, not a
 complete drop-in implementation of Three.js: some APIs, addons, shader and
 material behavior, and rendering results differ. Both renderer classes require
 an explicit canvas and `await renderer.init()` before rendering. The package also exposes its own
-`gs3d/gltf-loader` asset API, which is not Three.js's `GLTFLoader` interface.
+`goose3d/gltf-loader` asset API, which is not Three.js's `GLTFLoader` interface.
 See the [Three.js roadmap](docs/threejs-roadmap.md) and
 [browser documentation](docs/browser.md) for current capabilities and limits.
 

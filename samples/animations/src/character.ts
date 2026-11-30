@@ -1,4 +1,4 @@
-import * as THREE from 'gs3d/three';
+import * as THREE from 'goose3d/three';
 import type { Vec3 } from './animation';
 
 export interface CharacterRig {

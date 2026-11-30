@@ -1,4 +1,4 @@
-// Mock-engine checks for gs3d/physics — no wasm required. The fake engine
+// Mock-engine checks for goose3d/physics — no wasm required. The fake engine
 // records calls and services the read-back slice the way HEAPF32 would.
 import assert from 'node:assert/strict';
 import { PhysicsWorld, PhysicsBody, ColliderDesc, RigidBodyDesc, BodyType, CollisionEventQueue } from './physics.js';

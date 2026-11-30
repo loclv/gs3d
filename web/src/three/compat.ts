@@ -832,7 +832,7 @@ export class AudioContext {
   createGain() { return { gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, disconnect() {} }; }
   createAnalyser() { return new AudioAnalyser(); }
   decodeAudioData(data: any, ok?: any, err?: any) {
-    const p = Promise.reject(new Error('gs3d: audio decoding not supported'));
+    const p = Promise.reject(new Error('goose3d: audio decoding not supported'));
     if (err) p.catch(err); else p.catch(() => {});
     if (ok) return p.then(ok, err);
     return p;

@@ -7,8 +7,8 @@ then pass that initialized module to these helpers. In this repository, use
 `./build_web.sh` to build the sample applications.
 
 ```js
-import { loadGLTF, setOutputColorSpace, setFXAA, AssetError } from 'gs3d';
-import { createOrbitControls } from 'gs3d/orbit-controls';
+import { loadGLTF, setOutputColorSpace, setFXAA, AssetError } from 'goose3d';
+import { createOrbitControls } from 'goose3d/orbit-controls';
 
 setOutputColorSpace(engine, 'srgb');
 setFXAA(engine, true);
@@ -39,7 +39,7 @@ lifecycle, animation controls and rendering options.
 
 ## Three.js-compatible facade
 
-`gs3d/three` (also re-exported from the package root) provides the three.js
+`goose3d/three` (also re-exported from the package root) provides the three.js
 r180 API surface backed by the bundled WebAssembly engine: `Scene`, `Group`,
 `Mesh`, `BufferGeometry` with `BufferAttribute`s plus the geometry
 primitives, the material family (`MeshStandardMaterial`, `MeshPhysicalMaterial`,
@@ -61,12 +61,12 @@ three r180 is verified by `web/check_three_compat.mjs` (0 missing exports,
 0 missing methods); classes without engine backing — audio, `BatchedMesh`,
 several loaders, compressed/external textures — are functional API stubs
 rather than rendering features. An application written against three.js
-can switch its import to `gs3d/three` (or `gs3d/webgpu`, matching the
-`three/webgpu` specifier) and its dependency to `gs3d` with no other changes
+can switch its import to `goose3d/three` (or `goose3d/webgpu`, matching the
+`three/webgpu` specifier) and its dependency to `goose3d` with no other changes
 for scenes built from primitives.
 
 ```js
-import * as THREE from 'gs3d/three';
+import * as THREE from 'goose3d/three';
 
 const renderer = new THREE.WebGPURenderer({ canvas });
 await renderer.init();
@@ -163,14 +163,14 @@ output, packed into the published tarball).
 
 ## Loading glTF assets into the facade
 
-`gs3d/gltf-loader` (also exported from the package root) provides a
+`goose3d/gltf-loader` (also exported from the package root) provides a
 `GLTFLoader` matching the three.js examples API. It parses glTF 2.0 JSON and
 GLB files — including node hierarchies, TRS and matrix transforms, and
 untextured PBR materials — into the facade's scene graph:
 
 ```js
-import * as THREE from 'gs3d/three';
-import { GLTFLoader } from 'gs3d/gltf-loader';
+import * as THREE from 'goose3d/three';
+import { GLTFLoader } from 'goose3d/gltf-loader';
 
 new GLTFLoader().load('./model.glb', gltf => {
   scene.add(gltf.scene);
@@ -182,14 +182,14 @@ Textures, images, skins, morph targets, animations and compressed buffers
 
 ## Exporting glTF assets
 
-`gs3d/gltf-exporter` provides a `GLTFExporter` matching the three.js examples
+`goose3d/gltf-exporter` provides a `GLTFExporter` matching the three.js examples
 API. It writes GLB (binary) or glTF JSON for the facade's scene-graph subset —
 node hierarchies with TRS/matrix transforms, `POSITION`/`NORMAL`/`COLOR_0`/
 `TEXCOORD_0`/`TEXCOORD_1` attributes (interleaved attributes are deinterleaved),
 indices, and PBR materials with vertex colors:
 
 ```js
-import { GLTFExporter } from 'gs3d/gltf-exporter';
+import { GLTFExporter } from 'goose3d/gltf-exporter';
 
 const buffer = await new GLTFExporter().parseAsync(group, { binary: true });
 ```
@@ -199,11 +199,11 @@ animations are not exported; those attributes are skipped.
 
 ## Physics
 
-`gs3d/physics` provides a `PhysicsWorld` in the style of three.js'
+`goose3d/physics` provides a `PhysicsWorld` in the style of three.js'
 RapierPhysics addon, backed by the engine's own solver (`g3.rapier`):
 
 ```js
-import { PhysicsWorld } from 'gs3d/physics';
+import { PhysicsWorld } from 'goose3d/physics';
 
 const world = new PhysicsWorld(engine); // the gs3d host module
 world.setGravity(0, -9.81, 0);
@@ -250,8 +250,8 @@ effective density is `mass / collider volume` and floaters want
 Bodies attach to engine
 node indices, not facade `Object3D`s; read `translation()` and
 `rotation()` after `step()` and write them back to your objects yourself.
-With the `gs3d/three` facade, `engineNodeIndex(object)` (exported from
-`gs3d/three`) returns the node index an object synced to during `render()`
+With the `goose3d/three` facade, `engineNodeIndex(object)` (exported from
+`goose3d/three`) returns the node index an object synced to during `render()`
 (-1 until then), which is what you pass to `addBall`/`addCuboid`/`addCapsule`.
 Physics also understands matrix-driven nodes (`use_local_matrix`, which is
 what the facade and glTF imports produce): it decomposes the affine matrix

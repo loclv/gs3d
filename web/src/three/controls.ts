@@ -40,7 +40,7 @@ export class OrbitControls {
   _onContextMenu: (e: any) => void;
   _listeners: Map<string, Set<Function>>;
   constructor(object: any, domElement: any) {
-    if (!object || !object.isCamera) throw new TypeError('gs3d: OrbitControls requires a camera');
+    if (!object || !object.isCamera) throw new TypeError('goose3d: OrbitControls requires a camera');
     this.object = object;
     this.domElement = domElement;
     this.target = new Vector3();

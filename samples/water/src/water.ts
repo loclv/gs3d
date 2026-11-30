@@ -1,5 +1,5 @@
-import * as THREE from 'gs3d/three';
-import { PhysicsWorld } from 'gs3d/physics';
+import * as THREE from 'goose3d/three';
+import { PhysicsWorld } from 'goose3d/physics';
 import {
   BALL_RADIUS,
   BOX_HALF,
@@ -93,7 +93,7 @@ const POOL_FLOOR_Y = -1.4;
 const POOL_HALF = 8;
 
 /**
- * A gs3d/physics water sandbox layered on the facade scene. A static pool
+ * A goose3d/physics water sandbox layered on the facade scene. A static pool
  * floor sits below the water plane; `world.setWaterLevel` drives buoyancy
  * and drag. Bodies attach to engine nodes the renderer creates for scene
  * objects — call step() once per frame before renderer.render().

@@ -471,7 +471,7 @@ export class TubeGeometry extends BufferGeometry {
     super();
     const getPoint = t => {
       const p = path.getPoint ? path.getPoint(t) : path.getPointAt ? path.getPointAt(t) : null;
-      if (!p) throw new Error('gs3d: TubeGeometry path needs getPoint(t)');
+      if (!p) throw new Error('goose3d: TubeGeometry path needs getPoint(t)');
       return Array.isArray(p) ? p : [p.x, p.y, p.z];
     };
     const positions = [], normals = [], uvs = [], indices = [];

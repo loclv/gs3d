@@ -193,7 +193,7 @@ fn physics_shape_inertia(mass: f32, he: float3, radius: f32, half_length: f32) -
 
 // A node's position, orientation and scale as the solver sees them. Plain
 // nodes carry TRS fields; nodes flagged use_local_matrix (asset imports,
-// the gs3d/three facade) keep an affine local_matrix instead, so TRS is
+// the goose3d/three facade) keep an affine local_matrix instead, so TRS is
 // decomposed from it. Scale is signed: a negative determinant mirrors one
 // axis, which the rotation columns absorb so `orientation` stays proper.
 struct PhysicsPose {

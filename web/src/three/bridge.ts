@@ -28,7 +28,7 @@ let engineCanvasSeq = 0;
 export const syncedObjects = new Set<any>();
 
 // The engine node index an Object3D synced to during render() — the handle
-// gs3d/physics bodies attach to. -1 until the object has rendered at least
+// goose3d/physics bodies attach to. -1 until the object has rendered at least
 // once, or for objects that own no node (lights, cameras).
 export function engineNodeIndex(object) {
   return nodeStates.get(object)?.index ?? -1;

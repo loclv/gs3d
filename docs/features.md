@@ -137,10 +137,10 @@ and the [Three.js roadmap](threejs-roadmap.md).
 * Written entirely in Goose (no heap, no GC); C only behind the ABI, with
   `_Static_assert`s pinning every packed struct's size and offsets, f32
   end to end.
-* `gs3d` npm package (Apache-2.0): asset helpers, orbit controls, glTF
-  loader and exporter, a Rapier-style `gs3d/physics` world over the
-  engine solver, and a Three.js-compatible facade (`gs3d/three`,
-  `gs3d/webgpu`) covering scene graphs, cameras, geometries and
+* `goose3d` npm package (Apache-2.0): asset helpers, orbit controls, glTF
+  loader and exporter, a Rapier-style `goose3d/physics` world over the
+  engine solver, and a Three.js-compatible facade (`goose3d/three`,
+  `goose3d/webgpu`) covering scene graphs, cameras, geometries and
   materials, lights, textures, raycasting, controls, keyframe
   animation, loaders and helpers — export/member parity with three
   r180 is verified by `web/check_three_compat.mjs`, though classes

@@ -18,7 +18,7 @@ const RAW_SHADER_CHUNKS = {
 function resolveRawChunks(source) {
   return String(source || '').replace(/#include\s*<([^>\s]+)>/g, (_match, name) => {
     const chunk = RAW_SHADER_CHUNKS[name];
-    if (chunk === undefined) console.warn(`gs3d: unsupported shader chunk #include <${name}> dropped`);
+    if (chunk === undefined) console.warn(`goose3d: unsupported shader chunk #include <${name}> dropped`);
     return chunk ?? '';
   });
 }

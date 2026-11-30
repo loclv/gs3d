@@ -1,6 +1,6 @@
 import './index.css';
 import { authorModel, type AuthoredModel } from './model';
-import * as THREE from 'gs3d/three';
+import * as THREE from 'goose3d/three';
 
 const root = document.querySelector<HTMLDivElement>('#root');
 if (!root) throw new Error('Missing #root app mount');

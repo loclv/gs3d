@@ -98,7 +98,7 @@ export class WebGPURenderer {
   constructor(parameters: Record<string, any> = {}) {
     const canvas = parameters.canvas;
     if (!canvas || typeof canvas.getContext !== 'function') {
-      throw new Error('gs3d: WebGPURenderer requires a canvas element');
+      throw new Error('goose3d: WebGPURenderer requires a canvas element');
     }
     this.domElement = canvas;
     this.isWebGPURenderer = true;
@@ -212,7 +212,7 @@ export class WebGPURenderer {
 
   _ensureRenderTarget(rt) {
     const engine = this._engine;
-    if (!engine) throw new Error('gs3d: call init() before using render targets');
+    if (!engine) throw new Error('goose3d: call init() before using render targets');
     ensureEngineRenderTarget(engine, rt);
     return rt;
   }
@@ -287,7 +287,7 @@ export class WebGPURenderer {
       canvas.width = pw;
       canvas.height = ph;
       if (typeof engine._g3_host_start === 'function' && !engine._g3_host_start(pw, ph)) {
-        throw new Error('gs3d: the engine could not start a WebGL2 context on this canvas');
+        throw new Error('goose3d: the engine could not start a WebGL2 context on this canvas');
       }
       this._lightLease = typeof engine._g3_asset_lights_begin === 'function' ? engine._g3_asset_lights_begin() : -1;
       this._applyOutputSettings();
@@ -299,7 +299,7 @@ export class WebGPURenderer {
 
   render(scene, camera) {
     const engine = this._engine;
-    if (!engine) throw new Error('gs3d: call init() before render()');
+    if (!engine) throw new Error('goose3d: call init() before render()');
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const dt = this._lastFrame ? Math.min((now - this._lastFrame) / 1000, 0.1) : 1 / 60;
     this._lastFrame = now;

@@ -1,6 +1,6 @@
 // A GLTFLoader-compatible loader for the gs3d facade.
 //
-// `import { GLTFLoader } from 'gs3d/gltf-loader'` mirrors the three.js
+// `import { GLTFLoader } from 'goose3d/gltf-loader'` mirrors the three.js
 // examples path: loader.load(url, gltf => scene.add(gltf.scene)). It parses
 // glTF 2.0 JSON and GLB containers and builds the facade's Object3D/Mesh/
 // BufferGeometry scene graph, including node hierarchies, TRS and matrix
@@ -39,10 +39,10 @@ const BYTE_STRIDE = {
 function parseGLB(buffer) {
   const view = new DataView(buffer);
   if (buffer.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67) {
-    throw new Error('gs3d: not a GLB file (bad magic)');
+    throw new Error('goose3d: not a GLB file (bad magic)');
   }
   const version = view.getUint32(4, true);
-  if (version !== 2) throw new Error(`gs3d: unsupported GLB version ${version}`);
+  if (version !== 2) throw new Error(`goose3d: unsupported GLB version ${version}`);
   let offset = 12, json = null, bin = null;
   while (offset + 8 <= buffer.byteLength) {
     const length = view.getUint32(offset, true);
@@ -52,14 +52,14 @@ function parseGLB(buffer) {
     else if (type === 0x004e4942) bin = new Uint8Array(buffer, start, length);
     offset = start + length;
   }
-  if (!json) throw new Error('gs3d: GLB has no JSON chunk');
+  if (!json) throw new Error('goose3d: GLB has no JSON chunk');
   return { json, bin };
 }
 
 function resolveBuffer(json, bin, bufferIndex) {
   const buffer = json.buffers[bufferIndex];
   if (buffer.uri === undefined) {
-    if (!bin) throw new Error('gs3d: GLB is missing its BIN chunk');
+    if (!bin) throw new Error('goose3d: GLB is missing its BIN chunk');
     return bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
   }
   if (buffer.uri.startsWith('data:')) {
@@ -74,7 +74,7 @@ function resolveBuffer(json, bin, bufferIndex) {
     }
     return new TextEncoder().encode(decodeURIComponent(data)).buffer;
   }
-  throw new Error('gs3d: external .bin buffers are not supported; embed them or use GLB');
+  throw new Error('goose3d: external .bin buffers are not supported; embed them or use GLB');
 }
 
 class GltfAccessor {
@@ -84,9 +84,9 @@ class GltfAccessor {
     const buffer = buffers[view.buffer];
     const componentType = accessor.componentType;
     const ArrayType = COMPONENT_TYPE[componentType];
-    if (!ArrayType) throw new Error(`gs3d: unsupported accessor componentType ${componentType}`);
+    if (!ArrayType) throw new Error(`goose3d: unsupported accessor componentType ${componentType}`);
     const comps = COMPONENTS[accessor.type];
-    if (!comps) throw new Error(`gs3d: unsupported accessor type ${accessor.type}`);
+    if (!comps) throw new Error(`goose3d: unsupported accessor type ${accessor.type}`);
     this.count = accessor.count;
     this.itemSize = comps;
     this.normalized = !!accessor.normalized;
@@ -108,7 +108,7 @@ class GltfAccessor {
       this.array = accessor.normalized ? normalizeIntegers(raw, componentType) : raw;
     }
     this.sparse = accessor.sparse;
-    if (accessor.sparse) throw new Error('gs3d: sparse accessors are not supported');
+    if (accessor.sparse) throw new Error('goose3d: sparse accessors are not supported');
   }
 }
 
@@ -240,7 +240,7 @@ function imageSourceBytes(json, bufferViews, buffers, imageDef, baseUrl) {
     const url = baseUrl ? new URL(uri, baseUrl).href : uri;
     return fetch(url)
       .then(response => {
-        if (!response.ok) throw new Error(`gs3d: failed to fetch texture image ${url} (${response.status})`);
+        if (!response.ok) throw new Error(`goose3d: failed to fetch texture image ${url} (${response.status})`);
         return response.blob();
       })
       .then(blob => blob.arrayBuffer())
@@ -298,7 +298,7 @@ export class GLTFLoader {
     };
     fetch(resolved)
       .then(response => {
-        if (!response.ok) throw new Error(`gs3d: failed to fetch ${url} (${response.status})`);
+        if (!response.ok) throw new Error(`goose3d: failed to fetch ${url} (${response.status})`);
         return response.arrayBuffer();
       })
       .then(buffer => {
@@ -330,7 +330,7 @@ export class GLTFLoader {
   // binary chunk (or null); `baseUrl` resolves relative resources for .gltf.
   parse(json, bin = null, baseUrl = '') {
     if (json.extensionsRequired?.length) {
-      throw new Error(`gs3d: glTF requires unsupported extensions: ${json.extensionsRequired.join(', ')}`);
+      throw new Error(`goose3d: glTF requires unsupported extensions: ${json.extensionsRequired.join(', ')}`);
     }
     const buffers = (json.buffers || []).map((_, i) => resolveBuffer(json, bin, i));
     const bufferViews = json.bufferViews || [];
@@ -384,7 +384,7 @@ export class GLTFLoader {
       return mesh.primitives.map(primitive => {
         const geometry = new BufferGeometry();
         const attrs = primitive.attributes || {};
-        if (attrs.POSITION === undefined) throw new Error('gs3d: primitive has no POSITION');
+        if (attrs.POSITION === undefined) throw new Error('goose3d: primitive has no POSITION');
         const position = accessors[attrs.POSITION];
         geometry.setAttribute('position', new Float32BufferAttribute(position.array, 3));
         if (attrs.NORMAL !== undefined) {

@@ -481,7 +481,7 @@ export class BufferGeometry extends EventDispatcher {
     return this.applyQuaternion(q);
   }
   toJSON() {
-    const data: any = { metadata: { version: 4.7, type: 'BufferGeometry', generator: 'gs3d' },
+    const data: any = { metadata: { version: 4.7, type: 'BufferGeometry', generator: 'goose3d' },
       uuid: this.uuid, type: 'BufferGeometry' };
     for (const [name, attr] of Object.entries(this.attributes)) {
       const a = attr.array;

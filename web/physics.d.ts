@@ -1,4 +1,4 @@
-// Type declarations for gs3d/physics — Rapier-style world over the engine
+// Type declarations for goose3d/physics — Rapier-style world over the engine
 // physics solver. See physics.js for the scope notes.
 
 import type { AssetError } from './assets.js';

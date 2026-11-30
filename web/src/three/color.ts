@@ -27,7 +27,7 @@ function parseCssColor(style) {
     blue: [0, 0, 1], gray: [0.502, 0.502, 0.502], grey: [0.502, 0.502, 0.502],
     yellow: [1, 1, 0], cyan: [0, 1, 1], magenta: [1, 0, 1], orange: [1, 0.647, 0] };
   if (named[text]) return [...named[text], 1];
-  throw new Error(`gs3d: unsupported colour '${style}'`);
+  throw new Error(`goose3d: unsupported colour '${style}'`);
 }
 
 // Colours store linear working-space components, like three r152+ with the

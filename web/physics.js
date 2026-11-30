@@ -1,6 +1,6 @@
 // Rapier-style physics for the gs3d engine host.
 //
-// `import { PhysicsWorld, RigidBodyDesc, ColliderDesc } from 'gs3d/physics'`
+// `import { PhysicsWorld, RigidBodyDesc, ColliderDesc } from 'goose3d/physics'`
 // mirrors @dimforge/rapier3d-compat and three.js' RapierPhysics addon:
 // descriptor objects describe bodies and colliders, world.step() advances
 // the simulation, and bodies are handles with Rapier-style methods.
@@ -54,7 +54,7 @@ function isKinematicType(type) {
 
 function requirePhysics(engine) {
   if (!engine || typeof engine._g3_phys_world_step !== 'function') {
-    throw new AssetError('UNSUPPORTED', 'This engine build does not export physics; use the gs3d package host (gs3d/app.js).');
+    throw new AssetError('UNSUPPORTED', 'This engine build does not export physics; use the goose3d package host (gs3d/app.js).');
   }
 }
 

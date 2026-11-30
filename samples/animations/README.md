@@ -1,8 +1,8 @@
 # Goose 3D Animation Lab
 
-A small TypeScript-first animation sample for the `gs3d` package. It builds a
+A small TypeScript-first animation sample for the `goose3d` package. It builds a
 little robot from primitives, rigs it with named joint groups, and plays
-keyframe clips through the Three.js-compatible `gs3d/three` facade. There is
+keyframe clips through the Three.js-compatible `goose3d/three` facade. There is
 no `AnimationMixer` or skeleton in the facade — clips are plain typed data in
 [`src/clips.ts`](src/clips.ts), sampled each frame by
 [`src/animation.ts`](src/animation.ts) and applied to `Object3D` transforms.

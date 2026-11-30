@@ -1,5 +1,5 @@
-import * as THREE from 'gs3d/three';
-import { CollisionEventQueue, PhysicsWorld } from 'gs3d/physics';
+import * as THREE from 'goose3d/three';
+import { CollisionEventQueue, PhysicsWorld } from 'goose3d/physics';
 
 export type SpawnKind = 'ball' | 'box' | 'capsule';
 
@@ -76,7 +76,7 @@ function randomVel(): [number, number, number] {
 }
 
 /**
- * A gs3d/physics sandbox layered on the facade scene. Bodies attach to the
+ * A goose3d/physics sandbox layered on the facade scene. Bodies attach to the
  * engine nodes the renderer creates for scene objects, so physics objects
  * must stay direct children of the scene (parent transforms are not part of
  * the solver). Call step() once per frame before renderer.render().

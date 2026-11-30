@@ -5,7 +5,7 @@
   "license": "MIT",
   "private": true,
   "keywords": [
-    "gs3d",
+    "goose3d",
     "webgl",
     "caustics",
     "water",
@@ -21,7 +21,7 @@
     "build": "node tools/build-sandbox.cjs"
   },
   "dependencies": {
-    "gs3d": "file:../../web"
+    "goose3d": "file:../../web"
   },
   "engines": {
     "node": ">=18"

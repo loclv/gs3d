@@ -29,7 +29,7 @@ g3-web,C/C++ source: g3-web.,platform/g3_web.c
 g3-webgl-rename,C/C++ source: g3-webgl-rename.,platform/g3_webgl_rename.h
 g3-webgpu,C/C++ source: g3-webgpu.,platform/g3_webgpu.c
 ,Rsbuild Project,rsbuild-project/
-agents,"Typescript + Rsbuild sample for ""gs3d"" package",rsbuild-project/AGENTS.md
+agents,"Typescript + Rsbuild sample for ""goose3d"" package",rsbuild-project/AGENTS.md
 readme,Goose 3D Model Lab,rsbuild-project/README.md
 bun,,rsbuild-project/bun.lock
 ,Dist,rsbuild-project/dist/
@@ -54,7 +54,7 @@ model,Build a multipart prop and a standard glTF 2.0 binary GLB.,rsbuild-project
 test-model,TypeScript module: test-model.,rsbuild-project/test-model.ts
 ,Samples,samples/
 ,Animations,samples/animations/
-agents,"Typescript + Rsbuild sample for ""gs3d"" package — animation",samples/animations/AGENTS.md
+agents,"Typescript + Rsbuild sample for ""goose3d"" package — animation",samples/animations/AGENTS.md
 readme,Goose 3D Animation Lab,samples/animations/README.md
 bun,,samples/animations/bun.lock
 ,Dist,samples/animations/dist/
@@ -178,7 +178,7 @@ worker,JavaScript module: worker.,samples/loverocks/src/worker.js
 scan-benchmark,CPU reference experiment for Wang et al. arXiv:2611.15320,samples/loverocks/tools/scan-benchmark.py
 vite-config,JavaScript module: vite-config.,samples/loverocks/vite.config.js
 ,Physics,samples/physics/
-agents,"Typescript + Rsbuild sample for ""gs3d"" package — physics",samples/physics/AGENTS.md
+agents,"Typescript + Rsbuild sample for ""goose3d"" package — physics",samples/physics/AGENTS.md
 readme,Goose 3D physics Lab,samples/physics/README.md
 bun,,samples/physics/bun.lock
 ,Dist,samples/physics/dist/
@@ -324,7 +324,7 @@ input,Input: browser events turned into the numbers the backend keeps.,web/input
 model-authoring,"Small, dependency-free glTF/GLB authoring helpers for code-first 3D assets.",web/model-authoring.ts
 orbit-controls-d,"Apply azimuth and elevation deltas, in radians.",web/orbit-controls.d.ts
 orbit-controls,Input-only orbit controls. Callbacks apply deltas to the application's camera.,web/orbit-controls.js
-physics-d,Type declarations for gs3d/physics — Rapier-style world over the engine,web/physics.d.ts
+physics-d,Type declarations for goose3d/physics — Rapier-style world over the engine,web/physics.d.ts
 physics,Rapier-style physics for the gs3d engine host.,web/physics.js
 publish-metadata,JavaScript module: publish-metadata.,web/publish_metadata.js
 reference-test-server,,web/reference-test-server.mjs

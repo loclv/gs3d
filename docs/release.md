@@ -1,8 +1,8 @@
 # Release
 
-## npm package `gs3d`
+## npm package `goose3d`
 
-The `gs3d` package is defined by `web/package.json` and ships the browser
+The `goose3d` package is defined by `web/package.json` and ships the browser
 helpers (`assets.js`, `orbit-controls.js`), the Three.js-compatible facade
 (`three.js`, `gltf-loader.js`, `gltf-exporter.js`), their TypeScript
 declarations, and the facade's WebAssembly engine build. The `files`
@@ -54,13 +54,13 @@ facade engine is a build artifact, so a release always starts with a rebuild.
    The `prepublishOnly` script re-runs `npm test` and then
    `check_publish_metadata.mjs`, which blocks publishing unless `license` is
    set and, for open-source licenses, `LICENSE` is in the `files` allowlist
-   and `web/LICENSE` exists. The package is unscoped (`gs3d`), so no
+   and `web/LICENSE` exists. The package is unscoped (`goose3d`), so no
    `--access` flag is needed.
 
 ### What consumers get
 
-`gs3d` does not replace `build_web.sh` for applications that need their own
+`goose3d` does not replace `build_web.sh` for applications that need their own
 entry point — it bundles the helpers and the facade engine used by
-`gs3d/three`. Applications embedding the engine directly still compile their
+`goose3d/three`. Applications embedding the engine directly still compile their
 own WebAssembly module and pass the initialized module to the helpers, as
 described in `web/README.md`.

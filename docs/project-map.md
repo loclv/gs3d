@@ -12,7 +12,7 @@
 | `src/g3/physics_contacts.goose` | `Contact` + SAT/manifold narrowphase for box/sphere/capsule pairs |
 | `src/g3/physics_query.goose` | contact store/accessors and raycasts |
 | `src/g3/rapier.goose` | RapierPhysics-style facade over `g3.physics`: timestep/step, cuboid/ball/capsule bodies, linvel/angvel/rotation and impulse accessors, body-type/mass/removal, raycast, water level |
-| `src/g3/physics_web.goose` | `g3_phys_*` wasm exports of the rapier facade plus contacts and raycast for the `gs3d/physics` package module |
+| `src/g3/physics_web.goose` | `g3_phys_*` wasm exports of the rapier facade plus contacts and raycast for the `goose3d/physics` package module |
 | `src/g3/sound.goose` | procedural PCM synth: thump/tone/noise/math-waveform voices (sine, triangle, saw, square, Fourier-series square) with start delay and quietest-voice steal, mono or interleaved-stereo panning, `sound_render`, master volume/normalize/echo/reverb/soft-clip, explosion+footstep+laser+coin+bell presets, `sound_contacts` physics-impact bridge with listener pan + distance attenuation, pending/commit streaming view |
 | `src/g3/sound_wav.goose` | WAV (16-bit PCM) export of the sound buffer via `os` |
 | `src/g3/sound_neural.goose` | generated coefficients for the learned impact voice (`tools/train_sound.py`) |
@@ -37,7 +37,7 @@
 | `src/game_web.goose` | Beacon Run browser entry point (`--game`) |
 | `src/siege_web.goose` | Rift Siege browser entry point (`--siege`) |
 | `src/viewer_web.goose` | model viewer and animation benchmark entry point |
-| `src/gs3d_web.goose` | `gs3d` package facade entry point (`--gs3d`) |
+| `src/gs3d_web.goose` | `goose3d` package facade entry point (`--gs3d`) |
 | `src/benchmark_web.goose` | draw-call benchmark entry point (`--benchmark`) |
 | `src/reference_web.goose` | WebGL API reference-checks entry point |
 | `src/testing.goose` | the `check`/`finish` harness the test roots report through |

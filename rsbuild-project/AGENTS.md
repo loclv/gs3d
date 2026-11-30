@@ -1,4 +1,4 @@
-# Typescript + Rsbuild sample for "gs3d" package
+# Typescript + Rsbuild sample for "goose3d" package
 
 ## Commands
 

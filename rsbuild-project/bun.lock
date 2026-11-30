@@ -5,7 +5,7 @@
     "": {
       "name": "rsbuild-project",
       "dependencies": {
-        "gs3d": "file:../web",
+        "goose3d": "file:../web",
       },
       "devDependencies": {
         "@rsbuild/core": "^2.3.2",
@@ -122,7 +122,7 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
-    "gs3d": ["gs3d@file:../web", {}],
+    "goose3d": ["goose3d@file:../web", {}],
 
     "picomatch": ["picomatch@4.0.7", "", {}, "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="],
 

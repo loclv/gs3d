@@ -187,7 +187,7 @@ function ensureObcMaterial(engine, material) {
     for (const t of plan.textureAssigns) {
       if (t.kind === 'sampler2D') {
         if (material.emissiveMap && material.emissiveMap !== t.texture) {
-          console.warn('gs3d: onBeforeCompile sampler2D uniform', t.name,
+          console.warn('goose3d: onBeforeCompile sampler2D uniform', t.name,
             'shares the emissiveMap slot; additional samplers are unsupported');
         } else material.emissiveMap = t.texture;
       }

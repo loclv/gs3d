@@ -130,7 +130,7 @@ function readTargetPixels(engine, rt, size) {
   const buf = new Uint8Array(engine.HEAPU8.buffer, ptr, bytes);
   if (!engine._g3_host_render_target_read(rt, 0, 0, size, size, ptr, bytes)) {
     engine._free(ptr);
-    throw new Error('gs3d: environment render target readback failed');
+    throw new Error('goose3d: environment render target readback failed');
   }
   // Readback arrives bottom-up; flip to top-down for sampling.
   const out = new Uint8Array(bytes);

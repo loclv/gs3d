@@ -1,7 +1,7 @@
 # Goose 3D Water Lab
 
-A small TypeScript sample for the `gs3d` package showing rigid-body water
-physics on the `gs3d/three` facade. A `gs3d/physics` `PhysicsWorld` simulates
+A small TypeScript sample for the `goose3d` package showing rigid-body water
+physics on the `goose3d/three` facade. A `goose3d/physics` `PhysicsWorld` simulates
 a pool: a static floor slab below a water plane, and bodies that get
 **buoyancy** and **hydrodynamic drag** while submerged.
 

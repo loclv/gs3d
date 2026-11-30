@@ -715,7 +715,7 @@ export class OrbitControls {
 /* --- engine bridge -------------------------------------------------------------- */
 
 // The engine node index an Object3D synced to during render() — the handle
-// gs3d/physics bodies attach to. -1 until the object has rendered once.
+// goose3d/physics bodies attach to. -1 until the object has rendered once.
 export function engineNodeIndex(object: Object3D): number;
 
 /* --- renderer ----------------------------------------------------------------- */

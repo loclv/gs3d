@@ -1726,7 +1726,7 @@ function parseCssColor(style) {
 		]
 	};
 	if (named[text]) return [...named[text], 1];
-	throw new Error(`gs3d: unsupported colour '${style}'`);
+	throw new Error(`goose3d: unsupported colour '${style}'`);
 }
 var Color = class Color {
 	constructor(r = 0xffffff, g, b) {
@@ -3380,7 +3380,7 @@ var BufferGeometry = class BufferGeometry extends EventDispatcher {
 			metadata: {
 				version: 4.7,
 				type: "BufferGeometry",
-				generator: "gs3d"
+				generator: "goose3d"
 			},
 			uuid: this.uuid,
 			type: "BufferGeometry"
@@ -3788,7 +3788,7 @@ const RAW_SHADER_CHUNKS = {
 function resolveRawChunks(source) {
 	return String(source || "").replace(/#include\s*<([^>\s]+)>/g, (_match, name) => {
 		const chunk = RAW_SHADER_CHUNKS[name];
-		if (chunk === void 0) console.warn(`gs3d: unsupported shader chunk #include <${name}> dropped`);
+		if (chunk === void 0) console.warn(`goose3d: unsupported shader chunk #include <${name}> dropped`);
 		return chunk ?? "";
 	});
 }
@@ -4357,7 +4357,7 @@ function ensureObcMaterial(engine, material) {
 		material._obcPlan = plan;
 		for (const t of plan.textureAssigns) {
 			if (t.kind === "sampler2D") {
-				if (material.emissiveMap && material.emissiveMap !== t.texture) console.warn("gs3d: onBeforeCompile sampler2D uniform", t.name, "shares the emissiveMap slot; additional samplers are unsupported");
+				if (material.emissiveMap && material.emissiveMap !== t.texture) console.warn("goose3d: onBeforeCompile sampler2D uniform", t.name, "shares the emissiveMap slot; additional samplers are unsupported");
 				else material.emissiveMap = t.texture;
 			}
 			if (t.kind === "sampler3D") material.lutTexture = t.texture;
@@ -5137,7 +5137,7 @@ var WebGPURenderer = class {
 	}
 	constructor(parameters = {}) {
 		const canvas = parameters.canvas;
-		if (!canvas || typeof canvas.getContext !== "function") throw new Error("gs3d: WebGPURenderer requires a canvas element");
+		if (!canvas || typeof canvas.getContext !== "function") throw new Error("goose3d: WebGPURenderer requires a canvas element");
 		this.domElement = canvas;
 		this.isWebGPURenderer = true;
 		this._enginePromise = null;
@@ -5283,7 +5283,7 @@ var WebGPURenderer = class {
 	}
 	_ensureRenderTarget(rt) {
 		const engine = this._engine;
-		if (!engine) throw new Error("gs3d: call init() before using render targets");
+		if (!engine) throw new Error("goose3d: call init() before using render targets");
 		ensureEngineRenderTarget(engine, rt);
 		return rt;
 	}
@@ -5353,7 +5353,7 @@ var WebGPURenderer = class {
 			const ph = Math.max(1, Math.round(this._cssHeight * this._pixelRatio));
 			canvas.width = pw;
 			canvas.height = ph;
-			if (typeof engine._g3_host_start === "function" && !engine._g3_host_start(pw, ph)) throw new Error("gs3d: the engine could not start a WebGL2 context on this canvas");
+			if (typeof engine._g3_host_start === "function" && !engine._g3_host_start(pw, ph)) throw new Error("goose3d: the engine could not start a WebGL2 context on this canvas");
 			this._lightLease = typeof engine._g3_asset_lights_begin === "function" ? engine._g3_asset_lights_begin() : -1;
 			this._applyOutputSettings();
 			return engine;
@@ -5363,7 +5363,7 @@ var WebGPURenderer = class {
 	}
 	render(scene, camera) {
 		const engine = this._engine;
-		if (!engine) throw new Error("gs3d: call init() before render()");
+		if (!engine) throw new Error("goose3d: call init() before render()");
 		const now = typeof performance !== "undefined" ? performance.now() : Date.now();
 		const dt = this._lastFrame ? Math.min((now - this._lastFrame) / 1e3, .1) : 1 / 60;
 		this._lastFrame = now;
@@ -6257,7 +6257,7 @@ var Texture = class extends EventDispatcher {
 			metadata: {
 				version: 4.7,
 				type: "Texture",
-				generator: "gs3d"
+				generator: "goose3d"
 			},
 			uuid: this.uuid,
 			type: this.isTexture ? "Texture" : "Texture",
@@ -6443,12 +6443,12 @@ var WebGLRenderTarget = class WebGLRenderTarget extends EventDispatcher {
 };
 function ensureEngineRenderTarget(engine, rt) {
 	if (!rt || !rt.isRenderTarget) return -1;
-	if (rt.count !== 1) throw new Error("gs3d: multiple render targets are not supported");
+	if (rt.count !== 1) throw new Error("goose3d: multiple render targets are not supported");
 	if (rt._rtId >= 0 && rt._rtWidth === rt.width && rt._rtHeight === rt.height) return rt._rtId;
-	if (typeof engine._g3_asset_render_target_create !== "function") throw new Error("gs3d: this engine build has no render-target support");
+	if (typeof engine._g3_asset_render_target_create !== "function") throw new Error("goose3d: this engine build has no render-target support");
 	const format = RT_FORMAT[rt.texture.type] ?? 0;
 	const id = engine._g3_asset_render_target_create(rt.width, rt.height, format);
-	if (id < 0) throw new Error("gs3d: render target creation failed (float targets need EXT_color_buffer_float)");
+	if (id < 0) throw new Error("goose3d: render target creation failed (float targets need EXT_color_buffer_float)");
 	if (rt._rtId >= 0 && typeof engine._g3_asset_render_target_release === "function") try {
 		engine._g3_asset_render_target_release(rt._rtId);
 	} catch {}
@@ -6477,7 +6477,7 @@ var TextureLoader = class {
 		const resolved = this.manager ? this.manager.resolveURL(url) : url;
 		this.manager && this.manager.itemStart(resolved);
 		fetch(resolved).then((response) => {
-			if (!response.ok) throw new Error(`gs3d: failed to fetch texture ${url} (${response.status})`);
+			if (!response.ok) throw new Error(`goose3d: failed to fetch texture ${url} (${response.status})`);
 			return response.blob();
 		}).then((blob) => createImageBitmap(blob)).then((bitmap) => {
 			const image = textureImageData(bitmap);
@@ -6541,7 +6541,7 @@ var ImageBitmapLoader = class {
 		const resolved = this.manager ? this.manager.resolveURL(this.path + url) : this.path + url;
 		this.manager && this.manager.itemStart(resolved);
 		fetch(resolved).then((response) => {
-			if (!response.ok) throw new Error(`gs3d: failed to fetch image ${url} (${response.status})`);
+			if (!response.ok) throw new Error(`goose3d: failed to fetch image ${url} (${response.status})`);
 			return response.blob();
 		}).then((blob) => createImageBitmap(blob)).then((bitmap) => {
 			if (onLoad) onLoad(bitmap);
@@ -8903,7 +8903,7 @@ var TubeGeometry = class extends BufferGeometry {
 		super();
 		const getPoint = (t) => {
 			const p = path.getPoint ? path.getPoint(t) : path.getPointAt ? path.getPointAt(t) : null;
-			if (!p) throw new Error("gs3d: TubeGeometry path needs getPoint(t)");
+			if (!p) throw new Error("goose3d: TubeGeometry path needs getPoint(t)");
 			return Array.isArray(p) ? p : [
 				p.x,
 				p.y,
@@ -10520,7 +10520,7 @@ var KeyframeTrack = class {
 		this.values = values;
 		this.valueTypeName = "number";
 		this.DefaultInterpolation = interpolation || "linear";
-		for (let i = 1; i < this.times.length; i++) if (this.times[i] <= this.times[i - 1]) throw new Error(`gs3d: KeyframeTrack '${name}' times must be strictly increasing`);
+		for (let i = 1; i < this.times.length; i++) if (this.times[i] <= this.times[i - 1]) throw new Error(`goose3d: KeyframeTrack '${name}' times must be strictly increasing`);
 	}
 	getValueSize() {
 		return TRACK_VALUE_SIZES[this.valueTypeName] ?? 1;
@@ -10560,11 +10560,11 @@ var KeyframeTrack = class {
 		const expected = n * this.getValueSize();
 		const actual = this.values.length;
 		if (actual !== expected) {
-			console.warn?.(`gs3d: KeyframeTrack '${this.name}' values length ${actual} != times*size ${expected}`);
+			console.warn?.(`goose3d: KeyframeTrack '${this.name}' values length ${actual} != times*size ${expected}`);
 			return false;
 		}
 		for (let i = 1; i < n; i++) if (this.times[i] <= this.times[i - 1]) {
-			console.warn?.(`gs3d: KeyframeTrack '${this.name}' times not increasing at ${i}`);
+			console.warn?.(`goose3d: KeyframeTrack '${this.name}' times not increasing at ${i}`);
 			return false;
 		}
 		return true;
@@ -10907,8 +10907,8 @@ var AnimationClip = class AnimationClip {
 		for (const track of this.tracks) {
 			const t = track.times, vs = track.getValueSize ? track.getValueSize() : 1;
 			const expected = t.length * vs;
-			if (track.values && track.values.length !== expected) console.warn(`gs3d: AnimationClip '${this.name}' track '${track.name}' has mismatched value count`);
-			for (let i = 1; i < t.length; i++) if (t[i] <= t[i - 1]) console.warn(`gs3d: AnimationClip '${this.name}' track '${track.name}' times not sorted`);
+			if (track.values && track.values.length !== expected) console.warn(`goose3d: AnimationClip '${this.name}' track '${track.name}' has mismatched value count`);
+			for (let i = 1; i < t.length; i++) if (t[i] <= t[i - 1]) console.warn(`goose3d: AnimationClip '${this.name}' track '${track.name}' times not sorted`);
 		}
 		return this;
 	}
@@ -11591,7 +11591,7 @@ var FileLoader = class extends Loader {
 			headers,
 			credentials: this.withCredentials ? "include" : "same-origin"
 		}).then((response) => {
-			if (!response.ok) throw new Error(`gs3d: failed to fetch '${resolved}' (${response.status})`);
+			if (!response.ok) throw new Error(`goose3d: failed to fetch '${resolved}' (${response.status})`);
 			if (onProgress && response.body) {
 				const total = Number(response.headers.get("content-length")) || 0;
 				const reader = response.body.getReader();
@@ -11838,7 +11838,7 @@ var Raycaster = class {
 // src/three/controls.ts
 var OrbitControls = class {
 	constructor(object, domElement) {
-		if (!object || !object.isCamera) throw new TypeError("gs3d: OrbitControls requires a camera");
+		if (!object || !object.isCamera) throw new TypeError("goose3d: OrbitControls requires a camera");
 		this.object = object;
 		this.domElement = domElement;
 		this.target = new Vector3();
@@ -12235,7 +12235,7 @@ function readTargetPixels(engine, rt, size) {
 	const buf = new Uint8Array(engine.HEAPU8.buffer, ptr, bytes);
 	if (!engine._g3_host_render_target_read(rt, 0, 0, size, size, ptr, bytes)) {
 		engine._free(ptr);
-		throw new Error("gs3d: environment render target readback failed");
+		throw new Error("goose3d: environment render target readback failed");
 	}
 	const out = new Uint8Array(bytes);
 	for (let y = 0; y < size; y++) out.set(buf.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4);
@@ -13730,7 +13730,7 @@ var AudioContext = class {
 		return new AudioAnalyser();
 	}
 	decodeAudioData(data, ok, err) {
-		const p = Promise.reject(/* @__PURE__ */ new Error("gs3d: audio decoding not supported"));
+		const p = Promise.reject(/* @__PURE__ */ new Error("goose3d: audio decoding not supported"));
 		if (err) p.catch(err);
 		else p.catch(() => {});
 		if (ok) return p.then(ok, err);

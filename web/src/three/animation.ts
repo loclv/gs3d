@@ -183,7 +183,7 @@ export class KeyframeTrack {
     this.DefaultInterpolation = interpolation || 'linear';
     // Keys must be strictly increasing for interpolation lookups.
     for (let i = 1; i < this.times.length; i++) {
-      if (this.times[i] <= this.times[i - 1]) throw new Error(`gs3d: KeyframeTrack '${name}' times must be strictly increasing`);
+      if (this.times[i] <= this.times[i - 1]) throw new Error(`goose3d: KeyframeTrack '${name}' times must be strictly increasing`);
     }
   }
   getValueSize() { return TRACK_VALUE_SIZES[this.valueTypeName] ?? 1; }
@@ -226,12 +226,12 @@ export class KeyframeTrack {
     const expected = n * size;
     const actual = this.values.length;
     if (actual !== expected) {
-      console.warn?.(`gs3d: KeyframeTrack '${this.name}' values length ${actual} != times*size ${expected}`);
+      console.warn?.(`goose3d: KeyframeTrack '${this.name}' values length ${actual} != times*size ${expected}`);
       return false;
     }
     for (let i = 1; i < n; i++) {
       if (this.times[i] <= this.times[i - 1]) {
-        console.warn?.(`gs3d: KeyframeTrack '${this.name}' times not increasing at ${i}`);
+        console.warn?.(`goose3d: KeyframeTrack '${this.name}' times not increasing at ${i}`);
         return false;
       }
     }
@@ -565,10 +565,10 @@ export class AnimationClip {
       const t = track.times, vs = track.getValueSize ? track.getValueSize() : 1;
       const expected = t.length * vs;
       if (track.values && track.values.length !== expected)
-        console.warn(`gs3d: AnimationClip '${this.name}' track '${track.name}' has mismatched value count`);
+        console.warn(`goose3d: AnimationClip '${this.name}' track '${track.name}' has mismatched value count`);
       for (let i = 1; i < t.length; i++)
         if (t[i] <= t[i - 1])
-          console.warn(`gs3d: AnimationClip '${this.name}' track '${track.name}' times not sorted`);
+          console.warn(`goose3d: AnimationClip '${this.name}' track '${track.name}' times not sorted`);
     }
     return this;
   }

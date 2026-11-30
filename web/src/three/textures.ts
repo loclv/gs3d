@@ -227,7 +227,7 @@ export class Texture extends EventDispatcher {
   toJSON(meta: any = {}) {
     const image = this.image;
     return {
-      metadata: { version: 4.7, type: 'Texture', generator: 'gs3d' },
+      metadata: { version: 4.7, type: 'Texture', generator: 'goose3d' },
       uuid: (this as any).uuid,
       type: (this as any).isTexture ? 'Texture' : 'Texture',
       name: (this as any).name || '',
@@ -407,13 +407,13 @@ export class WebGLRenderTarget extends EventDispatcher {
 
 export function ensureEngineRenderTarget(engine, rt) {
   if (!rt || !rt.isRenderTarget) return -1;
-  if (rt.count !== 1) throw new Error('gs3d: multiple render targets are not supported');
+  if (rt.count !== 1) throw new Error('goose3d: multiple render targets are not supported');
   if (rt._rtId >= 0 && rt._rtWidth === rt.width && rt._rtHeight === rt.height) return rt._rtId;
   if (typeof engine._g3_asset_render_target_create !== 'function')
-    throw new Error('gs3d: this engine build has no render-target support');
+    throw new Error('goose3d: this engine build has no render-target support');
   const format = RT_FORMAT[rt.texture.type] ?? 0;
   const id = engine._g3_asset_render_target_create(rt.width, rt.height, format);
-  if (id < 0) throw new Error('gs3d: render target creation failed (float targets need EXT_color_buffer_float)');
+  if (id < 0) throw new Error('goose3d: render target creation failed (float targets need EXT_color_buffer_float)');
   if (rt._rtId >= 0 && typeof engine._g3_asset_render_target_release === 'function') {
     try { engine._g3_asset_render_target_release(rt._rtId); } catch {}
   }
@@ -438,7 +438,7 @@ export class TextureLoader {
     this.manager && this.manager.itemStart(resolved);
     fetch(resolved)
       .then(response => {
-        if (!response.ok) throw new Error(`gs3d: failed to fetch texture ${url} (${response.status})`);
+        if (!response.ok) throw new Error(`goose3d: failed to fetch texture ${url} (${response.status})`);
         return response.blob();
       })
       .then(blob => createImageBitmap(blob))
@@ -489,7 +489,7 @@ export class ImageBitmapLoader {
     this.manager && this.manager.itemStart(resolved);
     fetch(resolved)
       .then(response => {
-        if (!response.ok) throw new Error(`gs3d: failed to fetch image ${url} (${response.status})`);
+        if (!response.ok) throw new Error(`goose3d: failed to fetch image ${url} (${response.status})`);
         return response.blob();
       })
       .then(blob => createImageBitmap(blob))

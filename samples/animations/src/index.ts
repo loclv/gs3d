@@ -1,5 +1,5 @@
 import './index.css';
-import * as THREE from 'gs3d/three';
+import * as THREE from 'goose3d/three';
 import { buildCharacter, JOINT_NAMES } from './character';
 import { CLIPS } from './clips';
 import { sampleClip, type Clip, type ClipPose, type Vec3 } from './animation';
@@ -19,7 +19,7 @@ root.innerHTML = `
   <main class="workspace">
     <header class="topbar">
       <a class="brand" href="#"><span class="brand-mark">g</span> Goose 3D <span class="slash">/</span> Animation Lab</a>
-      <span class="mode"><i></i> Procedural clips · gs3d/three</span>
+      <span class="mode"><i></i> Procedural clips · goose3d/three</span>
     </header>
     <section class="hero">
       <div class="eyebrow">CODE-FIRST · KEYFRAME CLIPS</div>
@@ -63,7 +63,7 @@ root.innerHTML = `
         <div class="grid-glow"></div>
       </div>
     </section>
-    <footer><span>Plain TypeScript keyframes → gs3d/three transforms</span><a href="https://github.com/aardappel/goose">Built for Goose 3D <span>↗</span></a></footer>
+    <footer><span>Plain TypeScript keyframes → goose3d/three transforms</span><a href="https://github.com/aardappel/goose">Built for Goose 3D <span>↗</span></a></footer>
   </main>`;
 
 const $ = <T extends HTMLElement>(selector: string): T => {

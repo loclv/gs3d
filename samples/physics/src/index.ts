@@ -1,5 +1,5 @@
 import './index.css';
-import * as THREE from 'gs3d/three';
+import * as THREE from 'goose3d/three';
 import { buildCharacter, JOINT_NAMES } from './character';
 import { CLIPS } from './clips';
 import { sampleClip, type Clip, type ClipPose, type Vec3 } from './animation';
@@ -21,7 +21,7 @@ root.innerHTML = `
   <main class="workspace">
     <header class="topbar">
       <a class="brand" href="#"><span class="brand-mark">g</span> Goose 3D <span class="slash">/</span> Animation Lab</a>
-      <span class="mode"><i></i> Procedural clips · gs3d/three</span>
+      <span class="mode"><i></i> Procedural clips · goose3d/three</span>
     </header>
     <section class="hero">
       <div class="eyebrow">CODE-FIRST · KEYFRAME CLIPS</div>
@@ -56,7 +56,7 @@ root.innerHTML = `
           <output id="joint-values" class="joint-values">—</output>
         </div>
         <div class="spec-note"><span class="code-dot"></span><code>sampleClip(clip, t)</code><span>· euler ° · pos Δ</span></div>
-        <div class="section-title sandbox-title"><span>04</span> Sandbox <code>gs3d/physics</code></div>
+        <div class="section-title sandbox-title"><span>04</span> Sandbox <code>goose3d/physics</code></div>
         <div class="sandbox">
           <div class="sandbox-row" role="group" aria-label="Spawn physics bodies">
             <button type="button" data-spawn="ball">Sphere</button>
@@ -77,7 +77,7 @@ root.innerHTML = `
         <div class="grid-glow"></div>
       </div>
     </section>
-    <footer><span>Plain TypeScript keyframes → gs3d/three transforms</span><a href="https://github.com/aardappel/goose">Built for Goose 3D <span>↗</span></a></footer>
+    <footer><span>Plain TypeScript keyframes → goose3d/three transforms</span><a href="https://github.com/aardappel/goose">Built for Goose 3D <span>↗</span></a></footer>
   </main>`;
 
 const $ = <T extends HTMLElement>(selector: string): T => {

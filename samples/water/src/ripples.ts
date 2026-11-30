@@ -1,4 +1,4 @@
-import * as THREE from 'gs3d/three';
+import * as THREE from 'goose3d/three';
 
 // A tileable water-ripple normal map generated procedurally: a height
 // field summed from integer-frequency sines (so the texture wraps

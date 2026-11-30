@@ -1,5 +1,5 @@
 import './index.css';
-import * as THREE from 'gs3d/three';
+import * as THREE from 'goose3d/three';
 import { createWaterSandbox, KIND_INFO, type SpawnKind, type WaterSandbox } from './water';
 import { createRippleNormalMap } from './ripples';
 
@@ -14,12 +14,12 @@ root.innerHTML = `
   <main class="workspace">
     <header class="topbar">
       <a class="brand" href="#"><span class="brand-mark">g</span> Goose 3D <span class="slash">/</span> Water Lab</a>
-      <span class="mode"><i></i> Buoyancy + drag · gs3d/physics</span>
+      <span class="mode"><i></i> Buoyancy + drag · goose3d/physics</span>
     </header>
     <section class="hero">
       <div class="eyebrow">RIGID-BODY FLUIDS · NO NAVIER-STOKES</div>
       <h1>Drop it in.<br><span>Watch displacement do the work.</span></h1>
-      <p class="intro">A <code>gs3d/physics</code> sandbox with a water plane: bodies below the surface get buoyancy proportional to displaced volume and linear drag on velocity and spin. Spawn floaters (density 350) and sinkers (density 2600), drag the water level, or click the pool to splash a ball in.</p>
+      <p class="intro">A <code>goose3d/physics</code> sandbox with a water plane: bodies below the surface get buoyancy proportional to displaced volume and linear drag on velocity and spin. Spawn floaters (density 350) and sinkers (density 2600), drag the water level, or click the pool to splash a ball in.</p>
     </section>
     <section class="studio" aria-label="3D water sandbox">
       <aside class="editor">

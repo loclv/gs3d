@@ -1,6 +1,6 @@
 ---
 name: g3-physics
-description: Use when working with goose-3d physics — the g3.physics rigid-body solver (oriented box/sphere/capsule bodies, rotation and angular dynamics, kinematic mode, sleeping, contacts, raycasts), the g3.rapier RapierPhysics-style facade, the g3_phys_* wasm exports, or the gs3d/physics JS PhysicsWorld.
+description: Use when working with goose-3d physics — the g3.physics rigid-body solver (oriented box/sphere/capsule bodies, rotation and angular dynamics, kinematic mode, sleeping, contacts, raycasts), the g3.rapier RapierPhysics-style facade, the g3_phys_* wasm exports, or the goose3d/physics JS PhysicsWorld.
 ---
 
 # Physics in goose-3d
@@ -12,7 +12,7 @@ dynamics (one collider per body):
 |---|---|---|
 | `g3.physics` | `src/g3/physics{,_solver,_contacts,_query}.goose` | native Goose code |
 | `g3.rapier` | `src/g3/rapier.goose` | RapierPhysics-flavoured Goose code |
-| `gs3d/physics` | `web/physics.js` + `physics_web.goose` exports | browser JS / `gs3d` package |
+| `goose3d/physics` | `web/physics.js` + `physics_web.goose` exports | browser JS / `goose3d` package |
 
 ## Core model
 
@@ -24,7 +24,7 @@ dynamics (one collider per body):
   meaningful `pos`/`rot` — `physics_node_pose` decomposes `local_matrix`
   into position/rotation/scale instead, and the step writes a rebuilt
   affine matrix back with scale preserved. This is what makes
-  `gs3d/physics` work on `gs3d/three` objects at all.
+  `goose3d/physics` work on `goose3d/three` objects at all.
 - Orientation is a `Mat4` rotation internally, exposed as **euler radians
   in the node convention** (`mat4_rotate_euler`: Z then Y then X — same as
   `Node.rot`). `physics_body_euler(id)` reads it back;
@@ -193,7 +193,7 @@ angvel), `rapier_body_apply_impulse`, `rapier_body_apply_impulse_at`,
 `rapier_set_gravity`, `rapier_set_water_level`/`rapier_water_level`/
 `rapier_clear_water`, `rapier_world_clear`.
 
-## JS side (`gs3d/physics`)
+## JS side (`goose3d/physics`)
 
 `PhysicsWorld` wraps the `g3_phys_*` wasm exports (gs3d host build only —
 `./build_web.sh --gs3d`): `addCuboid/addBall/addCapsule`, `step()`,
@@ -207,8 +207,8 @@ angvel), `rapier_body_apply_impulse`, `rapier_body_apply_impulse_at`,
 engine node indices —
 copy `translation()`/`rotation()` back to your objects yourself.
 
-With the `gs3d/three` facade, `engineNodeIndex(object)` (exported from
-`gs3d/three`) returns the node index an object synced to during `render()`
+With the `goose3d/three` facade, `engineNodeIndex(object)` (exported from
+`goose3d/three`) returns the node index an object synced to during `render()`
 (-1 until the first render, and -1 for lights/cameras). Nodes exist only
 after render, so defer `addBall`/`addCuboid`/`addCapsule` by a frame, keep
 physics objects as direct scene children (parent transforms are not part of
