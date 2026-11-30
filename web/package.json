@@ -15,8 +15,7 @@
     "test:model-authoring": "node --experimental-strip-types ./test_model_authoring.ts",
     "test:browser": "../build_web.sh --reference-checks && ../build_web.sh --animation-benchmark && node ./test_browser_reference.mjs",
     "prepublishOnly": "npm test && node ./check_publish_metadata.mjs",
-    "test:three-browser": "node ./test_browser_three.mjs",
-    "test:stagehand": "node ./test_browser_stagehand.mjs"
+    "test:three-browser": "node ./test_browser_three.mjs"
   },
   "exports": {
     ".": {
@@ -67,10 +66,8 @@
   ],
   "sideEffects": false,
   "devDependencies": {
-    "@browserbasehq/stagehand": "^4.5.0",
     "rustwright": "^0.3.0",
     "tsdown": "^0.23.7",
-    "typescript": "^7.0.2",
-    "zod": "^4.6.7"
+    "typescript": "^7.0.2"
   }
 }

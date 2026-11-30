@@ -33,17 +33,6 @@ real WebGL — the mock-engine suite can't catch render-path bugs.
 Self-contained (own HTTP server + inline page + log collector); needs
 `./build_web.sh --gs3d` and `npm run build:three` first.
 
-`web/test_browser_stagehand.mjs` (`npm run test:stagehand`) is an optional
-AI-assisted layer on **Stagehand** (`@browserbasehq/stagehand`): it launches
-local Chromium over CDP itself (no Playwright), drives the viewer page with
-the deterministic `Page` API (`goto/click/evaluate/waitForFunction`), and
-demonstrates `act`/`extract` natural-language steps via Gemini
-(`GEMINI_API_KEY`; model `google/gemini-2.5-flash`). Not part of `npm test` —
-AI calls are slow (~3s act, up to minutes on extract retries), cost tokens,
-and are non-deterministic. Use it for exploratory/UX checks, never as the
-assertion backbone: canvas apps need pixel-exact input and framebuffer
-readback that `act` cannot target reliably.
-
 ## 2. Browser sample checks — `samples/caustic-volume/tools/`
 
 `test-lite.cjs`, `test-sandbox.cjs`, `dbg-lite.cjs` render the demos on
