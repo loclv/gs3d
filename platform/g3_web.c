@@ -1882,7 +1882,7 @@ uint8_t g3p_texture_read(int32_t id, int32_t x, int32_t y, int32_t w, int32_t h,
     glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, full);
     glBindTexture(GL_TEXTURE_2D, (GLuint)prev);
     for (int32_t row = 0; row < h; row++) {
-        memcpy(pixels.data + (size_t)row * (size_t)w * 4,
+        memcpy((void *)(uintptr_t)(pixels.data + (size_t)row * (size_t)w * 4),
                full + ((size_t)(y + row) * (size_t)tw + (size_t)x) * 4, (size_t)w * 4);
     }
     free(full);
@@ -1905,7 +1905,7 @@ uint8_t g3p_texture_read_hdr(int32_t id, int32_t x, int32_t y, int32_t w, int32_
     glBindTexture(GL_TEXTURE_2D, (GLuint)prev);
     if (err != GL_NO_ERROR) { free(full); return 0; }
     for (int32_t row = 0; row < h; row++) {
-        memcpy(pixels.data + (size_t)row * (size_t)w * 4,
+        memcpy((void *)(uintptr_t)(pixels.data + (size_t)row * (size_t)w * 4),
                full + ((size_t)(y + row) * (size_t)tw + (size_t)x) * 4, (size_t)w * 16);
     }
     free(full);
