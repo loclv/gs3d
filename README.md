@@ -40,6 +40,40 @@ an explicit canvas and `await renderer.init()` before rendering. The package als
 See the [Three.js roadmap](docs/threejs-roadmap.md) and
 [browser documentation](docs/browser.md) for current capabilities and limits.
 
+## Using the npm package
+
+The browser package is published as [`goose3d`](https://www.npmjs.com/package/goose3d)
+and also exposes `goose3d/physics` for rigid-body simulation:
+
+```bash
+npm install goose3d
+```
+
+```js
+import * as THREE from 'goose3d/three';
+import { PhysicsWorld } from 'goose3d/physics';
+```
+
+The published tarball includes the compiled `goose3d` wasm/JS runtime under
+`gs3d/`, so no build step is needed. [docs/release.md](docs/release.md) covers
+versioning and publishing.
+
+## Samples
+
+Runnable examples live in [`samples/`](samples/), each a self-contained app
+with its own README and package manifest:
+
+- [`samples/physics-test-package`](samples/physics-test-package/) — TypeScript
+  + Rsbuild app on the published `goose3d` npm package: animated robot rig,
+  keyframe clips, and a `PhysicsWorld` sandbox.
+- [`samples/physics`](samples/physics/) — physics sandbox built against the
+  local `web/` package.
+- [`samples/animations`](samples/animations/),
+  [`samples/water`](samples/water/),
+  [`samples/caustic-volume`](samples/caustic-volume/),
+  [`samples/loverocks`](samples/loverocks/) — animation, water, caustics, and
+  a larger scene demo.
+
 ## Documentation
 
 - [Project map](docs/project-map.md) — source files and their responsibilities.
