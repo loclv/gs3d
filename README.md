@@ -4,6 +4,8 @@
 
 A small 3D engine written in [Goose](https://github.com/aardappel/goose), a memory-safe systems language without a heap or garbage collector. It runs in the browser through WebGPU or WebGL2, and headlessly through a CPU reference renderer.
 
+![screenshot](./docs/screenshot-sample.webp)
+
 ```bash
 ./build_web.sh --serve # build and open http://localhost:8080/
 ./build_native.sh --test # build and run native checks
