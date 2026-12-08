@@ -1,5 +1,7 @@
 # goose-3d — a 3D engine for Goose, on the web
 
+![logo](./docs/3dcube.svg)
+
 A small 3D engine written in [Goose](https://github.com/aardappel/goose), a memory-safe systems language without a heap or garbage collector. It runs in the browser through WebGPU or WebGL2, and headlessly through a CPU reference renderer.
 
 ```bash

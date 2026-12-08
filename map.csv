@@ -13,6 +13,9 @@ features,Features,docs/features.md
 getting-started,Getting started,docs/getting-started.md
 ideals,Ideals,docs/ideals.md
 model-authoring,Code-first model authoring,docs/model-authoring.md
+performance-light-culling,Per-object light culling,docs/performance-light-culling.md
+performance-physics,Physics solver performance,docs/performance-physics.md
+performance-scene-sync,Scene-graph and facade sync performance,docs/performance-scene-sync.md
 performance,Performance of the CPU backend,docs/performance.md
 project-map,Project map,docs/project-map.md
 readme-frame-flow,Frame and backend overview,docs/readme-frame-flow.md
@@ -116,6 +119,7 @@ index,,samples/caustic-volume/sandbox/index.html
 70-render,============================================================================,samples/caustic-volume/sandbox/src/70_render.js
 80-main,============================================================================,samples/caustic-volume/sandbox/src/80_main.js
 ,Tools,samples/caustic-volume/tools/
+browser,,samples/caustic-volume/tools/browser.cjs
 build-sandbox,,samples/caustic-volume/tools/build-sandbox.cjs
 dbg-lite,,samples/caustic-volume/tools/dbg-lite.cjs
 test-lite,,samples/caustic-volume/tools/test-lite.cjs
@@ -177,6 +181,36 @@ worker,JavaScript module: worker.,samples/loverocks/src/worker.js
 ,Tools,samples/loverocks/tools/
 scan-benchmark,CPU reference experiment for Wang et al. arXiv:2611.15320,samples/loverocks/tools/scan-benchmark.py
 vite-config,JavaScript module: vite-config.,samples/loverocks/vite.config.js
+,Physics Test Package,samples/physics-test-package/
+agents,"Typescript + Rsbuild sample for ""goose3d"" package — physics",samples/physics-test-package/AGENTS.md
+readme,Goose 3D physics Lab,samples/physics-test-package/README.md
+bun,,samples/physics-test-package/bun.lock
+,Dist,samples/physics-test-package/dist/
+favicon,,samples/physics-test-package/dist/favicon.png
+index,,samples/physics-test-package/dist/index.html
+,Static,samples/physics-test-package/dist/static/
+,Css,samples/physics-test-package/dist/static/css/
+index-32822084d7,,samples/physics-test-package/dist/static/css/index.32822084d7.css
+,Js,samples/physics-test-package/dist/static/js/
+index-8bfb66b513,JavaScript module: index-8bfb66b513.,samples/physics-test-package/dist/static/js/index.8bfb66b513.js
+w-fe9c610d50,JavaScript module: w-fe9c610d50.,samples/physics-test-package/dist/static/js/w.fe9c610d50.js
+,Wasm,samples/physics-test-package/dist/static/wasm/
+4425755004-module,,samples/physics-test-package/dist/static/wasm/4425755004.module.wasm
+step,,samples/physics-test-package/dist/step.wav
+,Public,samples/physics-test-package/public/
+favicon,,samples/physics-test-package/public/favicon.png
+step,,samples/physics-test-package/public/step.wav
+rsbuild-config,TypeScript module: rsbuild-config.,samples/physics-test-package/rsbuild.config.ts
+rslint-config,TypeScript module: rslint-config.,samples/physics-test-package/rslint.config.ts
+,Src,samples/physics-test-package/src/
+animation,Time in seconds from the start of the clip.,samples/physics-test-package/src/animation.ts
+character,Joint name -> Object3D. 'root' is the whole-character group.,samples/physics-test-package/src/character.ts
+clips,Subtle breathing idle. Rotation values are degrees.,samples/physics-test-package/src/clips.ts
+index,,samples/physics-test-package/src/index.css
+index,TypeScript module: index.,samples/physics-test-package/src/index.ts
+physics,Advance the simulation one fixed step and copy body transforms back.,samples/physics-test-package/src/physics.ts
+sound,Web Audio bridge for the physics sandbox: plays the downloaded step.wav,samples/physics-test-package/src/sound.ts
+test-animation,TypeScript module: test-animation.,samples/physics-test-package/test-animation.ts
 ,Physics,samples/physics/
 agents,"Typescript + Rsbuild sample for ""goose3d"" package — physics",samples/physics/AGENTS.md
 readme,Goose 3D physics Lab,samples/physics/README.md
@@ -186,14 +220,16 @@ favicon,,samples/physics/dist/favicon.png
 index,,samples/physics/dist/index.html
 ,Static,samples/physics/dist/static/
 ,Css,samples/physics/dist/static/css/
-index-5b8d2f946b,,samples/physics/dist/static/css/index.5b8d2f946b.css
+index-32822084d7,,samples/physics/dist/static/css/index.32822084d7.css
 ,Js,samples/physics/dist/static/js/
-h-063d301a7f,JavaScript module: h-063d301a7f.,samples/physics/dist/static/js/h.063d301a7f.js
-index-197bf2b3e8,JavaScript module: index-197bf2b3e8.,samples/physics/dist/static/js/index.197bf2b3e8.js
+index-8bfb66b513,JavaScript module: index-8bfb66b513.,samples/physics/dist/static/js/index.8bfb66b513.js
+w-fe9c610d50,JavaScript module: w-fe9c610d50.,samples/physics/dist/static/js/w.fe9c610d50.js
 ,Wasm,samples/physics/dist/static/wasm/
-619193b85b-module,,samples/physics/dist/static/wasm/619193b85b.module.wasm
+4425755004-module,,samples/physics/dist/static/wasm/4425755004.module.wasm
+step,,samples/physics/dist/step.wav
 ,Public,samples/physics/public/
 favicon,,samples/physics/public/favicon.png
+step,,samples/physics/public/step.wav
 rsbuild-config,TypeScript module: rsbuild-config.,samples/physics/rsbuild.config.ts
 rslint-config,TypeScript module: rslint-config.,samples/physics/rslint.config.ts
 ,Src,samples/physics/src/
@@ -202,11 +238,29 @@ character,Joint name -> Object3D. 'root' is the whole-character group.,samples/p
 clips,Subtle breathing idle. Rotation values are degrees.,samples/physics/src/clips.ts
 index,,samples/physics/src/index.css
 index,TypeScript module: index.,samples/physics/src/index.ts
+physics,Advance the simulation one fixed step and copy body transforms back.,samples/physics/src/physics.ts
+sound,Web Audio bridge for the physics sandbox: plays the downloaded step.wav,samples/physics/src/sound.ts
 test-animation,TypeScript module: test-animation.,samples/physics/test-animation.ts
+,Water,samples/water/
+agents,"Typescript + Rsbuild sample for ""goose3d"" package — water",samples/water/AGENTS.md
+readme,Goose 3D Water Lab,samples/water/README.md
+bun,,samples/water/bun.lock
+rsbuild-config,TypeScript module: rsbuild-config.,samples/water/rsbuild.config.ts
+rslint-config,TypeScript module: rslint-config.,samples/water/rslint.config.ts
+,Src,samples/water/src/
+index,,samples/water/src/index.css
+index,TypeScript module: index.,samples/water/src/index.ts
+kinds,Spawn-kind table shared by the sandbox and the Node test. Kept free of,samples/water/src/kinds.ts
+ripples,TypeScript module: ripples.,samples/water/src/ripples.ts
+water,Advance the simulation one fixed step and copy body transforms back.,samples/water/src/water.ts
+test-water,Node-side sanity checks for the water sandbox constants — runs without,samples/water/test-water.ts
 ,Src,src/
 app-native,,src/app_native.build
 app-native,,src/app_native.goose
 app-web,,src/app_web.goose
+benchmark-physics,,src/benchmark_physics.goose
+benchmark-physics-rain,,src/benchmark_physics_rain.goose
+benchmark-physics-stack,,src/benchmark_physics_stack.goose
 benchmark-transforms,,src/benchmark_transforms.goose
 benchmark-web,,src/benchmark_web.goose
 ,Demo,src/demo/
@@ -216,15 +270,23 @@ asset-web,,src/g3/asset_web.goose
 collision,,src/g3/collision.goose
 engine,,src/g3/engine.goose
 gltf-native,,src/g3/gltf_native.goose
+gltf-scene,,src/g3/gltf_scene.goose
 math,,src/g3/math.goose
 mesh,,src/g3/mesh.goose
 physics,,src/g3/physics.goose
+physics-contacts,,src/g3/physics_contacts.goose
+physics-joints,,src/g3/physics_joints.goose
+physics-query,,src/g3/physics_query.goose
+physics-solver,,src/g3/physics_solver.goose
 physics-web,,src/g3/physics_web.goose
 picking,,src/g3/picking.goose
 platform,,src/g3/platform.goose
 rapier,,src/g3/rapier.goose
 render,,src/g3/render.goose
 scene,,src/g3/scene.goose
+sound,,src/g3/sound.goose
+sound-neural,,src/g3/sound_neural.goose
+sound-wav,,src/g3/sound_wav.goose
 texture,,src/g3/texture.goose
 texture-native,,src/g3/texture_native.goose
 ,Game,src/game/
@@ -233,6 +295,12 @@ siege,,src/game/siege.goose
 game-web,,src/game_web.goose
 gs3d-web,,src/gs3d_web.goose
 reference-web,,src/reference_web.goose
+sample-external,,src/sample_external.build
+sample-external,,src/sample_external.goose
+sample-footsteps,,src/sample_footsteps.build
+sample-footsteps,,src/sample_footsteps.goose
+sample-sound,,src/sample_sound.build
+sample-sound,,src/sample_sound.goose
 siege-web,,src/siege_web.goose
 test-engine,,src/test_engine.build
 test-engine,,src/test_engine.goose
@@ -241,6 +309,8 @@ test-game,,src/test_game.goose
 test-math,,src/test_math.goose
 test-siege,,src/test_siege.build
 test-siege,,src/test_siege.goose
+test-sound,,src/test_sound.build
+test-sound,,src/test_sound.goose
 testing,,src/testing.goose
 viewer-web,,src/viewer_web.goose
 ,Testdata,testdata/
@@ -283,8 +353,10 @@ native-two-scenes,,testdata/native-two-scenes.glb
 native-unsupported-required,,testdata/native-unsupported-required.gltf
 radiance-white-8x1,,testdata/radiance-white-8x1.hdr
 ,Tools,tools/
+check-shader-parity,Check that the CPU rasterizer still spells the same math as the GLSL,tools/check_shader_parity.py
 check-web-builds,Reject missing or stale browser renderers after a full build,tools/check_web_builds.py
 native-cc,,tools/native_cc.sh
+train-sound,Fit the learned voices used by g3.sound (impact and footstep),tools/train_sound.py
 ,Web,web/
 license,,web/LICENSE
 readme,Goose 3D browser asset helpers,web/README.md
@@ -303,6 +375,7 @@ measure-webgpu,,web/benchmark/measure-webgpu.mjs
 morph-benchmark,,web/benchmark/morph-benchmark.glb
 canvas,Sizing the canvas.,web/canvas.js
 check-publish-metadata,,web/check_publish_metadata.mjs
+check-three-compat,,web/check_three_compat.mjs
 demo-checks,,web/demo-checks.html
 demo-checks,JavaScript module: demo-checks.,web/demo-checks.js
 ,Examples,web/examples/
@@ -317,6 +390,7 @@ gltf-exporter-d,TypeScript module: gltf-exporter-d.,web/gltf-exporter.d.ts
 gltf-exporter,JavaScript module: gltf-exporter.,web/gltf-exporter.js
 gltf-loader-d,"Root of the default scene, ready for scene.add().",web/gltf-loader.d.ts
 gltf-loader,A GLTFLoader-compatible loader for the gs3d facade.,web/gltf-loader.js
+gs3d-0-1-0,,web/gs3d-0.1.0.tgz
 ,Gs3d,web/gs3d/
 hud,"What the page says: a status overlay while it boots or when something fails,",web/hud.js
 index,,web/index.html
@@ -324,7 +398,7 @@ input,Input: browser events turned into the numbers the backend keeps.,web/input
 model-authoring,"Small, dependency-free glTF/GLB authoring helpers for code-first 3D assets.",web/model-authoring.ts
 orbit-controls-d,"Apply azimuth and elevation deltas, in radians.",web/orbit-controls.d.ts
 orbit-controls,Input-only orbit controls. Callbacks apply deltas to the application's camera.,web/orbit-controls.js
-physics-d,Type declarations for goose3d/physics — Rapier-style world over the engine,web/physics.d.ts
+physics-d,Body id or PhysicsBody to skip — Rapier's QueryFilter exclude.,web/physics.d.ts
 physics,Rapier-style physics for the gs3d engine host.,web/physics.js
 publish-metadata,JavaScript module: publish-metadata.,web/publish_metadata.js
 reference-test-server,,web/reference-test-server.mjs
@@ -336,13 +410,18 @@ index,,web/siege/index.html
 siege,JavaScript module: siege.,web/siege/siege.js
 ,Src,web/src/
 ,Three,web/src/three/
+animation,TypeScript module: animation.,web/src/three/animation.ts
 bounds,TypeScript module: bounds.,web/src/three/bounds.ts
 bridge,TypeScript module: bridge.,web/src/three/bridge.ts
 color,TypeScript module: color.,web/src/three/color.ts
+compat,compat.ts — Three.js r180 API surface additions that have no engine backing.,web/src/three/compat.ts
 controls,TypeScript module: controls.,web/src/three/controls.ts
+events,TypeScript module: events.,web/src/three/events.ts
 geometry,TypeScript module: geometry.,web/src/three/geometry.ts
 gs3d-env-d,TypeScript module: gs3d-env-d.,web/src/three/gs3d-env.d.ts
+helpers,TypeScript module: helpers.,web/src/three/helpers.ts
 index,TypeScript module: index.,web/src/three/index.ts
+loaders,TypeScript module: loaders.,web/src/three/loaders.ts
 materials,TypeScript module: materials.,web/src/three/materials.ts
 math,TypeScript module: math.,web/src/three/math.ts
 on-before-compile,TypeScript module: on-before-compile.,web/src/three/on-before-compile.ts
@@ -355,8 +434,10 @@ scene,TypeScript module: scene.,web/src/three/scene.ts
 shapes,TypeScript module: shapes.,web/src/three/shapes.ts
 sync,TypeScript module: sync.,web/src/three/sync.ts
 textures,TypeScript module: textures.,web/src/three/textures.ts
+test-asset-bridge,,web/test_asset_bridge.mjs
 test-assets,,web/test_assets.mjs
 test-browser-reference,,web/test_browser_reference.mjs
+test-browser-three,,web/test_browser_three.mjs
 test-build-exports,,web/test_build_exports.mjs
 test-model-authoring,TypeScript module: test-model-authoring.,web/test_model_authoring.ts
 test-orbit-controls,,web/test_orbit_controls.mjs
