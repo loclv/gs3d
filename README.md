@@ -50,6 +50,8 @@ The browser package is published as [`goose3d`](https://www.npmjs.com/package/go
 and also exposes `goose3d/physics` for rigid-body simulation:
 
 ```bash
+bun i goose3d
+# or
 npm install goose3d
 ```
 
