@@ -1,5 +1,5 @@
 import createGoose3D from '../../viewer/app.js';
-import { fitToDisplay } from '../../canvas.js';
+import { fitToDisplay, syncEnginePixelRatio } from '../../canvas.js';
 import { AssetError, loadGLTF, setEnvironmentLighting } from 'goose3d';
 import { createOrbitControls } from 'goose3d/orbit-controls';
 
@@ -114,6 +114,7 @@ function frame(now) {
   if (pageClosed) return;
   const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.1) : 1 / 60;
   lastFrame = now;
+  syncEnginePixelRatio(engine, canvas);
   model?.update(dt);
   engine._g3_app_frame(dt);
   requestAnimationFrame(frame);

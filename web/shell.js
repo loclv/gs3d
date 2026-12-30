@@ -11,7 +11,7 @@
 
 import createGoose3D from './app.js';
 import { prepareWebGPU } from './webgpu.js';
-import { fitToDisplay } from './canvas.js';
+import { fitToDisplay, syncEnginePixelRatio } from './canvas.js';
 import { attachInput } from './input.js';
 import { createStatusLine, createStatsLine } from './hud.js';
 
@@ -97,6 +97,7 @@ function frame(now) {
   const dt = last ? Math.min((now - last) / 1000, MAX_FRAME_SECONDS) : 1 / 60;
   last = now;
 
+  syncEnginePixelRatio(engine, canvas);
   engine._g3_app_frame(dt);
   stats.frame(dt);
 

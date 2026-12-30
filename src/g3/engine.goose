@@ -57,6 +57,10 @@ let KEY_PLUS = 187;
 var g_width: i32 = 1280;
 var g_height: i32 = 720;
 var g_time: f64;
+var g_time_scale: f64 = 1.0;
+var g_paused: bool;
+var g_delta: f64;
+var g_unscaled_delta: f64;
 var g_frames: i64;
 var g_keys: bool[KEY_COUNT];
 var g_keys_prev: bool[KEY_COUNT];
@@ -113,9 +117,13 @@ fn sample_input() {
     g_pointer_wheel = g3p_pointer_wheel();
 }
 
-// One frame: sample input, multiply out the scene, cull, sort, draw.
+// One frame: scale the host's dt, sample input, multiply out the scene,
+// cull, sort, draw. `dt` is always real seconds; time_scale and paused decide
+// how much of it the simulation sees.
 fn frame(dt: f64) {
-    g_time += dt;
+    g_unscaled_delta = dt;
+    g_delta = if g_paused { 0.0 } else { dt * g_time_scale };
+    g_time += g_delta;
     g_frames += 1;
     sample_input();
     g_width = g3p_width();
@@ -130,8 +138,30 @@ fn aspect() -> f32 {
     if g_render_target >= 0 && g_render_target_height > 0 { return g_render_target_width as f32 / g_render_target_height; }
     return if g_height < 1 { 1.0 } else { g_width as f32 / g_height };
 }
+// Scaled seconds since init: paused and time_scale freeze or stretch it.
 fn time() -> f64 { return g_time }
 fn frame_count() -> i64 { return g_frames }
+
+// The scaled delta the last frame() call covered — 0 while paused.
+fn delta() -> f64 { return g_delta }
+
+// The raw seconds the host passed to frame(), unaffected by scale or pause.
+fn unscaled_delta() -> f64 { return g_unscaled_delta }
+
+fn time_scale() -> f64 { return g_time_scale }
+
+// 0 runs the simulation in slow motion, 2 doubles it; negative, NaN and
+// infinite values are rejected.
+fn set_time_scale(scale: f64) -> bool {
+    guard scale >= 0.0 && scale < 1.0e30 else { return false; }
+    g_time_scale = scale;
+    return true;
+}
+
+// While paused, delta() reports 0 and time() stands still; input, rendering
+// and unscaled_delta() carry on as usual.
+fn paused() -> bool { return g_paused }
+fn set_paused(paused: bool) { g_paused = paused; }
 
 // Keys outside the table read as never pressed, so a caller can pass any code.
 fn key_tracked(key: i32) -> bool { return key >= 0 && key < KEY_COUNT }

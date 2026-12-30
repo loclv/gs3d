@@ -42,7 +42,8 @@ and the [Three.js roadmap](threejs-roadmap.md).
   background colour.
 * Shadows: the primary directional light plus up to two point lights
   (six-face cube maps) and two spot lights (perspective maps) cast
-  shadows; 256/512/1024 maps, hard or 3×3/5×5 PCF filtering.
+  shadows; 256/512/1024 maps, hard or 3×3/5×5 PCF filtering, a master
+  `set_shadows_enabled` switch and Clay-style `set_shadow_map_type` modes.
 * Image-based lighting: equirectangular environment maps (linear or
   Radiance RGBE HDR) with GGX-prefiltered reflections and a split-sum BRDF
   LUT, per-material environment intensity and rotation.
@@ -57,7 +58,8 @@ and the [Three.js roadmap](threejs-roadmap.md).
   copy/grayscale/invert/FXAA passes and custom GLSL ES 3.00 fragment
   bodies on WebGL (16 KiB, 64 shader IDs per engine lifetime).
 * Tone mapping (none/Reinhard/ACES), exposure (0–32), opt-in sRGB output
-  encoding, FXAA.
+  encoding, FXAA, a `set_pixel_ratio` resolution scale honoured by web
+  hosts, and a stored `set_samples` multisample request (0/2/4/8).
 
 ### Geometry, textures and deformation
 
@@ -133,6 +135,9 @@ and the [Three.js roadmap](threejs-roadmap.md).
   `key_released`), mouse deltas, and pointer state — position, eight buttons
   with press/release edges, per-frame wheel delta and pointer-lock flag —
   plus a typed orbit/pan/pinch/keyboard controls package with click selection.
+* Time: `frame(dt)` takes real seconds; `time()`/`delta()` report scaled
+  elapsed/step time, `unscaled_delta()` the raw dt, and `set_time_scale` /
+  `set_paused` implement the Clay `time.timeScale`/`time.paused` controls.
 
 ### Platform and developer experience
 

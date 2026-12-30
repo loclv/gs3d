@@ -1,5 +1,5 @@
 import createGoose3D from './app.js';
-import { fitToDisplay } from '../canvas.js';
+import { fitToDisplay, syncEnginePixelRatio } from '../canvas.js';
 import { attachInput } from '../input.js';
 const canvas = document.querySelector('canvas');
 const overlay = document.querySelector('#overlay');
@@ -23,6 +23,7 @@ window.addEventListener('blur', () => { previous = 0; });
 function frame(now) {
   const dt = previous && !document.hidden ? Math.min((now - previous) / 1000, .1) : 0;
   previous = now;
+  syncEnginePixelRatio(engine, canvas);
   if (running && !document.hidden) engine._g3_app_frame(dt);
   hud.textContent = 'WAVE ' + engine._siege_wave() + ' / 5   ·   HULL ' + engine._siege_health() + '/5   ·   ' + engine._siege_score() + ' PTS';
   stats.textContent = engine._siege_alive() + ' hostiles · Dash ' + (engine._siege_dash() <= 0 ? 'READY' : engine._siege_dash().toFixed(1) + 's') + ' · ' + engine._siege_drawn() + ' visible';

@@ -233,6 +233,9 @@ export fn g3_asset_output_srgb(enabled: i32) { g3::set_output_srgb(enabled != 0)
 export fn g3_asset_tone_mapping(mode: i32) -> bool { return g3::set_tone_mapping_mode(mode); }
 export fn g3_asset_fxaa(enabled: i32) { g3::set_fxaa(enabled != 0); }
 export fn g3_asset_exposure(value: f32) -> bool { return g3::set_exposure(value); }
+// The page polls this and refits the canvas when it changes; it multiplies
+// the automatic device-pixel-ratio choice (see canvas.js).
+export fn g3_asset_pixel_ratio() -> f32 { return g3::pixel_ratio(); }
 export fn g3_asset_environment_map(texture: i32, intensity: f32) { g3::set_environment_map(texture, intensity); }
 export fn g3_asset_environment_lighting(sky_r: f32, sky_g: f32, sky_b: f32, ground_r: f32, ground_g: f32, ground_b: f32, intensity: f32) -> bool {
     return g3::set_environment(float3 { sky_r, sky_g, sky_b }, float3 { ground_r, ground_g, ground_b }, intensity);

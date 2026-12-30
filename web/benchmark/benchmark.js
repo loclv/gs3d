@@ -1,5 +1,5 @@
 import createGoose3D from './app.js';
-import { fitToDisplay } from '../canvas.js';
+import { fitToDisplay, syncEnginePixelRatio } from '../canvas.js';
 
 const canvas = document.getElementById('canvas');
 const status = document.getElementById('status');
@@ -40,6 +40,7 @@ function frame(now) {
   if (previous) rafTimes.push(now - previous);
   previous = now;
   const start = performance.now();
+  syncEnginePixelRatio(engine, canvas);
   engine._g3_app_frame(dt);
   cpuTimes.push(performance.now() - start);
   frameCount++;

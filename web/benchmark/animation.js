@@ -1,6 +1,6 @@
 import createGoose3D from './animation/app.js';
 import { loadGLTF } from '../assets.js';
-import { fitToDisplay } from '../canvas.js';
+import { fitToDisplay, syncEnginePixelRatio } from '../canvas.js';
 
 const canvas = document.getElementById('canvas');
 const status = document.getElementById('status');
@@ -21,6 +21,7 @@ function frame(now) {
   model.update(dt);
   updateTimes.push(performance.now() - start);
   start = performance.now();
+  syncEnginePixelRatio(engine, canvas);
   engine._g3_app_frame(dt);
   engineTimes.push(performance.now() - start);
   frameCount++;

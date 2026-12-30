@@ -2468,6 +2468,93 @@ fn case_pointer_input() {
     g3::frame(1.0 / 60.0);
 }
 
+// Time scale and pause shape the dt the simulation sees: delta() reports the
+// scaled step, unscaled_delta() the host's raw one, and time() only advances
+// by the scaled amount.
+fn case_time_scale() {
+    testing::check(g3::set_time_scale(2.0) && g3::time_scale() == 2.0,
+                   "time scale accepts a positive factor");
+    testing::check(!g3::set_time_scale(-0.5) && g3::time_scale() == 2.0,
+                   "negative time scale is rejected");
+    let t0 = g3::time();
+    g3::frame(0.5);
+    testing::check(abs(g3::delta() - 1.0) < 0.0001 && abs(g3::unscaled_delta() - 0.5) < 0.0001 &&
+                   abs(g3::time() - t0 - 1.0) < 0.0001,
+                   "scaled delta drives elapsed time");
+    g3::set_time_scale(1.0);
+    g3::set_paused(true);
+    testing::check(g3::paused(), "pause reports its state");
+    let t1 = g3::time();
+    g3::frame(0.5);
+    testing::check(g3::time() == t1 && g3::delta() == 0.0 && g3::unscaled_delta() == 0.5,
+                   "paused frames freeze scaled time but not the raw delta");
+    g3::set_paused(false);
+    g3::frame(0.25);
+    testing::check(abs(g3::delta() - 0.25) < 0.0001 && abs(g3::time() - t1 - 0.25) < 0.0001,
+                   "unpausing resumes scaled time");
+}
+
+// Renderer controls: pixel ratio and sample count are validated and stored,
+// shadowMap.type maps onto the PCF radius, and the shadows master switch
+// gates every configured map without losing its setup — including turning
+// frustum culling back on while the maps are off.
+fn case_renderer_controls() {
+    testing::check(g3::pixel_ratio() == 1.0 && g3::samples() == 0 && g3::shadows_enabled(),
+                   "renderer controls start at their defaults");
+    testing::check(g3::set_pixel_ratio(0.5) && g3::pixel_ratio() == 0.5,
+                   "pixel ratio accepts a scale");
+    testing::check(!g3::set_pixel_ratio(0.0) && !g3::set_pixel_ratio(-1.0) &&
+                   !g3::set_pixel_ratio(32.0) && g3::pixel_ratio() == 0.5,
+                   "out-of-range pixel ratios are rejected");
+    testing::check(g3::set_samples(4) && g3::samples() == 4, "sample count accepts 4");
+    testing::check(!g3::set_samples(3) && !g3::set_samples(-2) && g3::samples() == 4,
+                   "unsupported sample counts are rejected");
+    testing::check(g3::set_shadow_map_type(0) && g3::set_shadow_map_type(1) && g3::set_shadow_map_type(3) &&
+                   !g3::set_shadow_map_type(2),
+                   "shadow map type accepts the Clay modes only");
+    g3::set_pixel_ratio(1.0);
+    g3::set_samples(0);
+    g3::set_shadow_filter_radius(0);
+
+    g3::scene_clear();
+    flat_camera();
+    g3::clear_lights();
+    g3::set_environment(float3_0, float3_0, 0.0);
+    g3::set_ambient(float3_0, 0.0);
+    g3::set_light(float3 { 1.0, -1.0, 0.0 }, float3_1);
+    let ground .= g3::node(g3::node_add(g3::mesh_plane(8.0, 1)));
+    ground.spec = 0.0;
+    let cube .= g3::node(g3::node_add(g3::mesh_cube(0.5)));
+    cube.pos.y = 1.0;
+    cube.spec = 0.0;
+    let camera .= g3::camera();
+    camera.pos = float3 { 0.0, 6.0, 0.0 };
+    camera.target = float3_0;
+    camera.up = float3 { 0.0, 0.0, -1.0 };
+    // Far outside the view: drawn while shadow-driven culling is off, culled
+    // once the master switch lets frustum culling run again.
+    let far .= g3::node(g3::node_add(g3::mesh_cube(1.0)));
+    far.pos = float3 { 50.0, 1.0, 0.0 };
+    let enabled = g3::set_directional_shadows(float3 { 0.0, 1.0, 0.0 }, 6.0, 0.002);
+    g3::frame(1.0 / 60.0);
+    testing::check(enabled && is_color(g3::read_pixel(303, 200), 0, 0, 0, 3),
+                   "configured shadows still darken with the master switch on");
+    testing::check(g3::stats().culled == 0,
+                   "configured shadows keep frustum culling off");
+    g3::set_shadows_enabled(false);
+    g3::frame(1.0 / 60.0);
+    testing::check(is_color(g3::read_pixel(303, 200), 180, 180, 180, 3),
+                   "the master switch disables every shadow map");
+    testing::check(g3::stats().culled >= 1,
+                   "disabled shadows let frustum culling run again");
+    g3::set_shadows_enabled(true);
+    g3::frame(1.0 / 60.0);
+    testing::check(is_color(g3::read_pixel(303, 200), 0, 0, 0, 3),
+                   "re-enabling restores the configured shadow maps");
+    g3::clear_shadows();
+    g3::frame(1.0 / 60.0);
+}
+
 fn main() {
     guard g3::init(W, H, "g3 self-test") else {
         print("g3: no surface to draw on");
@@ -2522,6 +2609,8 @@ fn main() {
     case_ordinary_texture_removal();
     case_mesh_compaction();
     case_pointer_input();
+    case_time_scale();
+    case_renderer_controls();
 
     g3::shutdown();
     if !testing::finish() { exit(1); }

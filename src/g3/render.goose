@@ -50,6 +50,9 @@ var g_shadow_center: float3;
 var g_shadow_extent: f32;
 var g_shadow_bias: f32;
 var g_shadow_filter_radius: i32;
+var g_pixel_ratio: f32 = 1.0;
+var g_samples: i32;
+var g_shadows_enabled: bool = true;
 var g_post_process_shader_count: i32;
 var g_post_process_shader_live: bool[>..];
 var g_material_shader_count: i32;
@@ -423,6 +426,45 @@ fn set_tone_mapping(enabled: bool) { g_tone_mapping = if enabled { TONE_MAPPING_
 
 // Apply a fast edge-aware antialiasing pass after scene rendering.
 fn set_fxaa(enabled: bool) { g_fxaa = enabled; }
+
+// Multiplies the host's automatic device-pixel-ratio choice when it sizes
+// the drawing buffer: 1 is the default sharpness, 0.5 renders at half
+// resolution. Web hosts poll pixel_ratio() and refit the canvas; a native
+// surface has no CSS box to scale, so the value is inert there.
+fn set_pixel_ratio(ratio: f32) -> bool {
+    guard ratio > 0.0 && ratio <= 16.0 else { return false; }
+    g_pixel_ratio = ratio;
+    return true;
+}
+
+fn pixel_ratio() -> f32 { return g_pixel_ratio }
+
+// Requested multisample count for the default framebuffer: 0 keeps the
+// backend's own choice, otherwise 2, 4 or 8. Stored for hosts that honor it;
+// the WebGL backend currently relies on the browser's default-framebuffer
+// antialiasing, so the value does not change its output — set_fxaa is the
+// guaranteed edge-smoothing path there.
+fn set_samples(samples: i32) -> bool {
+    guard samples == 0 || samples == 2 || samples == 4 || samples == 8 else { return false; }
+    g_samples = samples;
+    return true;
+}
+
+fn samples() -> i32 { return g_samples }
+
+// Master switch for every shadow map — directional, point and spot. The
+// per-light configuration is kept, so re-enabling restores it without
+// re-registering the lights.
+fn set_shadows_enabled(enabled: bool) { g_shadows_enabled = enabled; }
+fn shadows_enabled() -> bool { return g_shadows_enabled; }
+
+// Clay-style shadowMap.type: 0 hard, 1 PCF, 3 PCF-soft. Mapped onto the
+// engine's PCF radius — 0, 3x3 and 5x5 texels, the last standing in for the
+// soft variant.
+fn set_shadow_map_type(mode: i32) -> bool {
+    guard mode == 0 || mode == 1 || mode == 3 else { return false; }
+    return set_shadow_filter_radius(if mode == 3 { 2 } else { mode });
+}
 
 // World-space distance beyond which nodes are culled, measured to the
 // nearest point of the node's bounds sphere. 0 disables. Perspective
@@ -815,9 +857,13 @@ fn render_scene() {
         if !n.visible || n.mesh < 0 || n.mesh >= g_meshes.len || !mesh_handle_valid(mesh_handle(n.mesh)) { continue; }
         g_stats.nodes += 1;
         let m .= mesh(n.mesh);
-        let cull_enabled = g_view_state.shadow_params.x < 0.5 &&
+        // Shadow passes need casters outside the view, so frustum culling
+        // only runs while no shadow map is configured — or while the master
+        // switch has them all off.
+        let cull_enabled = !g_shadows_enabled ||
+            (g_view_state.shadow_params.x < 0.5 &&
             g_view_state.point_shadow_params[0].x < 0.5 && g_view_state.point_shadow_params[1].x < 0.5 &&
-            g_view_state.spot_shadow_params[0].x < 0.5 && g_view_state.spot_shadow_params[1].x < 0.5;
+            g_view_state.spot_shadow_params[0].x < 0.5 && g_view_state.spot_shadow_params[1].x < 0.5);
         var box = m.bounds;
         var intersects = true;
         var box_ready = false;
@@ -888,7 +934,19 @@ fn render_scene() {
             if item_samples_texture(item, g_render_target) { g_stats.feedback_items_suppressed += 1; }
         }
     }
-    g3p_draw_frame(g_draws, g_view_state);
+    if g_shadows_enabled {
+        g3p_draw_frame(g_draws, g_view_state);
+    } else {
+        // The configured maps stay in g_view_state; only the copy the backend
+        // sees has their enable flags cleared, so re-enabling restores them.
+        var view = g_view_state;
+        view.shadow_params.x = 0.0;
+        for s in 0..2 {
+            view.point_shadow_params[s].x = 0.0;
+            view.spot_shadow_params[s].x = 0.0;
+        }
+        g3p_draw_frame(g_draws, view);
+    }
     g_stats.draws = g_draws.len;
 }
 

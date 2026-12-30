@@ -323,10 +323,27 @@ What the API gives you:
   `set_shadow_filter_radius(0..2)` chooses hard shadows, 3×3 PCF, or 5×5 PCF
   for all three shadow types; hard shadows are the default. Use
   `set_shadow_resolution(256|512|1024)` to choose map dimensions; 512 is the
-  default.
+  default. `set_shadows_enabled(false)` is a master switch for every shadow
+  map at once — the per-light setup is kept, so re-enabling restores it, and
+  frustum culling resumes while the maps are off. `set_shadow_map_type(mode)`
+  accepts the Clay modes 0 (hard), 1 (PCF) and 3 (PCF-soft, mapped to the
+  5×5 radius).
 * Frame — `init`, `frame(dt)`, `shutdown`, `width`/`height`/`aspect`/`time`,
   `stats()` (nodes, drawn, culled, triangles, draws), `read_pixel`,
-  `save_frame` where the backend can write one.
+  `save_frame` where the backend can write one. `frame(dt)` always receives
+  real seconds; `time()` is the scaled elapsed time, `delta()` the scaled
+  step of the last frame and `unscaled_delta()` the raw dt. `set_time_scale(s)`
+  slows or speeds the simulation (non-negative; invalid values rejected) and
+  `set_paused(true)` freezes `time()`/`delta()` while input and rendering
+  carry on — the Clay `time.timeScale`/`time.paused` pair.
+* Renderer — `set_pixel_ratio(r)` multiplies the host's automatic
+  device-pixel-ratio choice when it sizes the drawing buffer (web hosts poll
+  `pixel_ratio()` and refit; inert on native surfaces), `set_samples(n)`
+  records a requested multisample count of 0, 2, 4 or 8 for hosts that honor
+  it (the WebGL backend currently uses the browser's default-framebuffer
+  antialiasing, so `set_fxaa` remains the guaranteed edge-smoothing path),
+  plus `set_output_srgb`, `set_tone_mapping_mode`, `set_fxaa` and
+  `set_exposure` covered above.
 * Input — `key_down`, `key_pressed`, `key_released` with `KEY_*` codes;
   `mouse_dx`/`mouse_dy` movement deltas; and pointer state sampled once per
   frame: `pointer_x`/`pointer_y` in the backend's pixel units (y down),

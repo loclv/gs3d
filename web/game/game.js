@@ -1,5 +1,5 @@
 import createGoose3D from './app.js';
-import { fitToDisplay } from '../canvas.js';
+import { fitToDisplay, syncEnginePixelRatio } from '../canvas.js';
 import { attachInput } from '../input.js';
 
 const canvas = document.getElementById('canvas');
@@ -69,6 +69,7 @@ function showResult(state) {
 function frame(now) {
   const dt = previous ? Math.min((now - previous) / 1000, 0.1) : 1 / 60;
   previous = now;
+  syncEnginePixelRatio(engine, canvas);
   engine._g3_app_frame(dt);
   score.textContent = `${engine._game_score()} / 8 beacons`;
   const state = engine._game_state();
