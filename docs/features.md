@@ -130,8 +130,9 @@ and the [Three.js roadmap](threejs-roadmap.md).
   `g3.sound_wav`, and a pending/commit view streams the buffer out in
   chunks.
 * Input: 512-key state with edge detection (`key_down`/`key_pressed`/
-  `key_released`), mouse deltas; a typed orbit/pan/pinch/keyboard
-  controls package with click selection.
+  `key_released`), mouse deltas, and pointer state — position, eight buttons
+  with press/release edges, per-frame wheel delta and pointer-lock flag —
+  plus a typed orbit/pan/pinch/keyboard controls package with click selection.
 
 ### Platform and developer experience
 

@@ -31,6 +31,14 @@
 
 G3_HOST_API void g3_input_key(int key, int down);
 G3_HOST_API void g3_input_mouse(float dx, float dy);
+/* Pointer state: position in the backend's pixel units (y down), eight
+   buttons indexed like the DOM (0 left, 1 middle, 2 right), accumulated
+   wheel delta, and the host's pointer-lock flag. The engine samples all of
+   it once per frame through the g3p_pointer_* reads below. */
+G3_HOST_API void g3_input_pointer(float x, float y);
+G3_HOST_API void g3_input_pointer_button(int button, int down);
+G3_HOST_API void g3_input_pointer_wheel(float delta);
+G3_HOST_API void g3_input_pointer_locked(int locked);
 G3_HOST_API int g3_input_resize(int width, int height);
 
 /* --- the hook a backend implements --- */

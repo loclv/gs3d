@@ -191,10 +191,17 @@ extern fn g3p_texture_generate_env_mips(id: i32);
 extern fn g3p_draw_frame(items: const DrawItem[:], view: const ViewState&);
 
 // Input, as the backend sees it: key codes are the ones `engine.goose`
-// names, and the mouse deltas are consumed by reading them.
+// names, and the mouse deltas are consumed by reading them. Pointer state is
+// sampled once per frame by engine.goose: position in the backend's pixel
+// units (y down), eight buttons, accumulated wheel delta, and lock state.
 extern fn g3p_key_down(key: i32) -> bool;
 extern fn g3p_mouse_dx() -> f32;
 extern fn g3p_mouse_dy() -> f32;
+extern fn g3p_pointer_x() -> f32;
+extern fn g3p_pointer_y() -> f32;
+extern fn g3p_pointer_button(button: i32) -> bool;
+extern fn g3p_pointer_wheel() -> f32;
+extern fn g3p_pointer_locked() -> bool;
 
 // Write the current frame as a PPM. False where there is no such thing
 // (the web backend), which is how an app tells whether it can.

@@ -327,8 +327,12 @@ What the API gives you:
 * Frame — `init`, `frame(dt)`, `shutdown`, `width`/`height`/`aspect`/`time`,
   `stats()` (nodes, drawn, culled, triangles, draws), `read_pixel`,
   `save_frame` where the backend can write one.
-* Input — `key_down`, `key_pressed`, `key_released` with `KEY_*` codes, and
-  `mouse_dx`/`mouse_dy` deltas.
+* Input — `key_down`, `key_pressed`, `key_released` with `KEY_*` codes;
+  `mouse_dx`/`mouse_dy` movement deltas; and pointer state sampled once per
+  frame: `pointer_x`/`pointer_y` in the backend's pixel units (y down),
+  `pointer_down`/`pointer_pressed`/`pointer_released` for buttons 0–7 in DOM
+  order, `pointer_wheel` for the accumulated wheel delta, and
+  `pointer_locked` for the host's pointer-lock flag.
 
 ## A Goose trap worth knowing
 

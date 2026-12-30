@@ -221,12 +221,16 @@ needs a C string copies it and appends `'\0'` (see `path_of()` in
 | `void g3p_draw_frame(g3_draw_item_slice, const g3_view_state *)` | clear, then draw every item in order |
 | `uint8_t g3p_key_down(int32_t key)` | is this key down right now |
 | `float g3p_mouse_dx(void)` / `g3p_mouse_dy(void)` | movement since last read; reading consumes it |
+| `float g3p_pointer_x(void)` / `g3p_pointer_y(void)` | sampled pointer position in the backend's pixel units, y down |
+| `uint8_t g3p_pointer_button(int32_t button)` | sampled state of pointer button 0..7; other indices read 0 |
+| `float g3p_pointer_wheel(void)` | wheel delta accumulated since the engine's last frame sample; reading consumes it |
+| `uint8_t g3p_pointer_locked(void)` | sampled host pointer-lock flag |
 | `uint8_t g3p_save_frame(g3_u8_slice path)` | write the frame; 0 where impossible (browser) |
 | `uint32_t g3p_read_pixel(int32_t x, int32_t y)` | `0xRRGGBB` of the frame just drawn, (0,0) top-left, 0 outside |
 
-`g3p_key_down`, `g3p_mouse_d*` and the host-facing `g3_input_key`,
-`g3_input_mouse`, `g3_input_resize` are implemented once in
-`platform/g3_input.c`. A backend supplies only:
+`g3p_key_down`, `g3p_mouse_d*`, the `g3p_pointer_*` reads and the host-facing
+`g3_input_key`, `g3_input_mouse`, `g3_input_pointer*`, `g3_input_resize` are
+implemented once in `platform/g3_input.c`. A backend supplies only:
 
 ```c
 int g3_backend_resize(int width, int height);   /* 0 if it cannot resize */
@@ -251,9 +255,9 @@ These exist for a host, not for the engine:
 
 | host | function | purpose |
 |---|---|---|
-| native | `g3_input_key(int, int)`, `g3_input_mouse(float, float)`, `g3_input_resize(int, int)` | feed input from a test or script |
+| native | `g3_input_key(int, int)`, `g3_input_mouse(float, float)`, `g3_input_pointer*`, `g3_input_resize(int, int)` | feed input from a test or script |
 | web | `g3_host_start(int w, int h)` | the page's entry point: `goose_init` + `g3_app_init`; exported with `EMSCRIPTEN_KEEPALIVE` |
-| web | `g3_input_key/mouse/resize` | same three, exported to JS by `g3_input.h`'s `G3_HOST_API` |
+| web | `g3_input_key/mouse/pointer*/resize` | same input entry points, exported to JS by `g3_input.h`'s `G3_HOST_API` |
 | web | `g3_host_scene_draw_calls()` | WebGL scene-pass draw calls for the current frame; shadow and presentation passes are excluded |
 | web | `g3_host_mesh_morph`, `g3_host_morph_weights`, `g3_host_mesh_morph_release` | upload per-mesh glTF position, normal and tangent deltas, update animated weights, and release the optional GPU morph path |
 | web | `g3_host_mesh_skin`, `g3_host_joint_palette`, `g3_host_mesh_update_cpu` | upload per-mesh skin attributes and joint matrices while keeping retained picking geometry updated |

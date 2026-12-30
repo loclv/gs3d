@@ -26,6 +26,13 @@ import json;
 import g3.picking;
 import testing;
 
+// Host-side input injection: the same entry points web/input.js and native
+// test scripts use. The engine only sees the g3p_pointer_* reads.
+extern fn g3_input_pointer(x: f32, y: f32) = "g3_input_pointer";
+extern fn g3_input_pointer_button(button: i32, down: i32) = "g3_input_pointer_button";
+extern fn g3_input_pointer_wheel(delta: f32) = "g3_input_pointer_wheel";
+extern fn g3_input_pointer_locked(locked: i32) = "g3_input_pointer_locked";
+
 let W = 400;
 let H = 400;
 // tan(0.9 / 2), the field of view every case below uses.
@@ -2421,6 +2428,46 @@ fn case_mesh_append() {
                    "merged mesh renders both transformed copies");
 }
 
+// Pointer state is sampled once per frame like keys: position, lock, eight
+// buttons and a consumed wheel delta. Edge queries must last exactly one
+// frame, and out-of-range buttons must read as up.
+fn case_pointer_input() {
+    g3_input_pointer(12.5, 34.0);
+    g3_input_pointer_button(0, 1);
+    g3_input_pointer_wheel(2.5);
+    g3_input_pointer_locked(1);
+    g3::frame(1.0 / 60.0);
+    testing::check(abs(g3::pointer_x() - 12.5) < 0.001 && abs(g3::pointer_y() - 34.0) < 0.001,
+                   "pointer position is the sampled host position");
+    testing::check(g3::pointer_locked(), "pointer lock reports the host flag");
+    testing::check(g3::pointer_down(0) && g3::pointer_pressed(0) && !g3::pointer_released(0),
+                   "pointer button press is down and edge-triggered");
+    testing::check(!g3::pointer_down(1) && !g3::pointer_pressed(1) && !g3::pointer_released(1),
+                   "an untouched pointer button stays up");
+    testing::check(abs(g3::pointer_wheel() - 2.5) < 0.001, "pointer wheel reports the frame delta");
+    testing::check(!g3::pointer_down(8) && !g3::pointer_pressed(8) && !g3::pointer_released(8),
+                   "out-of-range pointer buttons read as up");
+
+    g3::frame(1.0 / 60.0);
+    testing::check(g3::pointer_down(0) && !g3::pointer_pressed(0) && !g3::pointer_released(0) &&
+                   g3::pointer_wheel() == 0.0,
+                   "pointer press and wheel delta do not repeat on the next frame");
+
+    g3_input_pointer(1.0, 2.0);
+    g3_input_pointer_button(0, 0);
+    g3_input_pointer_wheel(-1.0);
+    g3_input_pointer_locked(0);
+    g3::frame(1.0 / 60.0);
+    testing::check(abs(g3::pointer_x() - 1.0) < 0.001 && abs(g3::pointer_y() - 2.0) < 0.001 &&
+                   !g3::pointer_locked(), "pointer position and lock update next frame");
+    testing::check(!g3::pointer_down(0) && !g3::pointer_pressed(0) && g3::pointer_released(0),
+                   "pointer button release is edge-triggered");
+    testing::check(abs(g3::pointer_wheel() - -1.0) < 0.001, "pointer wheel replaces rather than accumulates across frames");
+
+    g3_input_pointer(0.0, 0.0);
+    g3::frame(1.0 / 60.0);
+}
+
 fn main() {
     guard g3::init(W, H, "g3 self-test") else {
         print("g3: no surface to draw on");
@@ -2474,6 +2521,7 @@ fn main() {
     case_ordinary_mesh_removal();
     case_ordinary_texture_removal();
     case_mesh_compaction();
+    case_pointer_input();
 
     g3::shutdown();
     if !testing::finish() { exit(1); }

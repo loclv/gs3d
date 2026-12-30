@@ -60,6 +60,13 @@ var g_time: f64;
 var g_frames: i64;
 var g_keys: bool[KEY_COUNT];
 var g_keys_prev: bool[KEY_COUNT];
+let POINTER_BUTTON_COUNT = 8;
+var g_pointer_x: f32;
+var g_pointer_y: f32;
+var g_pointer_locked: bool;
+var g_pointer_buttons: bool[POINTER_BUTTON_COUNT];
+var g_pointer_buttons_prev: bool[POINTER_BUTTON_COUNT];
+var g_pointer_wheel: f32;
 
 // Make the surface and set the lighting a scene wants before it says
 // otherwise: a warm key light from above and behind, a cool sky fill, and a
@@ -88,12 +95,22 @@ fn init(width: i32, height: i32, title: const u8[:]) -> bool {
 
 fn shutdown() { g3p_shutdown(); }
 
-// Read every key once, keeping last frame's state for the edge queries.
+// Read every key and the pointer once, keeping last frame's state for the
+// edge queries. The wheel delta is consumed here so every reader sees the
+// same per-frame value.
 fn sample_input() {
     for i in 0..KEY_COUNT {
         g_keys_prev[i] = g_keys[i];
         g_keys[i] = g3p_key_down(i as i32);
     }
+    for i in 0..POINTER_BUTTON_COUNT {
+        g_pointer_buttons_prev[i] = g_pointer_buttons[i];
+        g_pointer_buttons[i] = g3p_pointer_button(i as i32);
+    }
+    g_pointer_x = g3p_pointer_x();
+    g_pointer_y = g3p_pointer_y();
+    g_pointer_locked = g3p_pointer_locked();
+    g_pointer_wheel = g3p_pointer_wheel();
 }
 
 // One frame: sample input, multiply out the scene, cull, sort, draw.
@@ -132,6 +149,31 @@ fn key_pressed(key: i32) -> bool {
 fn key_released(key: i32) -> bool {
     guard key_tracked(key) else { return false; }
     return !g_keys[key] && g_keys_prev[key];
+}
+
+// Pointer queries mirror the key queries: position and lock are the sampled
+// host state, buttons 0..7 use the DOM order, and the wheel is the delta
+// accumulated since the previous frame. Out-of-range buttons read as up.
+fn pointer_x() -> f32 { return g_pointer_x }
+fn pointer_y() -> f32 { return g_pointer_y }
+fn pointer_locked() -> bool { return g_pointer_locked }
+fn pointer_wheel() -> f32 { return g_pointer_wheel }
+
+fn pointer_tracked(button: i32) -> bool { return button >= 0 && button < POINTER_BUTTON_COUNT }
+
+fn pointer_down(button: i32) -> bool {
+    guard pointer_tracked(button) else { return false; }
+    return g_pointer_buttons[button];
+}
+
+fn pointer_pressed(button: i32) -> bool {
+    guard pointer_tracked(button) else { return false; }
+    return g_pointer_buttons[button] && !g_pointer_buttons_prev[button];
+}
+
+fn pointer_released(button: i32) -> bool {
+    guard pointer_tracked(button) else { return false; }
+    return !g_pointer_buttons[button] && g_pointer_buttons_prev[button];
 }
 
 // Mouse movement since the previous frame; reading it starts it over.

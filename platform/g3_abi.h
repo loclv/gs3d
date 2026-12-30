@@ -321,6 +321,11 @@ void g3p_draw_frame(g3_draw_item_slice items, const g3_view_state *view);
 uint8_t g3p_key_down(int32_t key);
 float g3p_mouse_dx(void);
 float g3p_mouse_dy(void);
+float g3p_pointer_x(void);
+float g3p_pointer_y(void);
+uint8_t g3p_pointer_button(int32_t button);
+float g3p_pointer_wheel(void);
+uint8_t g3p_pointer_locked(void);
 uint8_t g3p_save_frame(g3_u8_slice path);
 uint32_t g3p_read_pixel(int32_t x, int32_t y);
 
