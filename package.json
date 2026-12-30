@@ -1,0 +1,15 @@
+{
+  "name": "goose-3d-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "samples/water"
+  ],
+  "scripts": {
+    "dev": "npm -w samples/water run dev",
+    "build": "npm -w samples/water run build",
+    "lint": "npm -w samples/water run check && npm -w samples/water run test",
+    "test": "npm -w samples/water run test"
+  }
+}

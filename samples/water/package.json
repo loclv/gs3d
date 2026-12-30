@@ -6,7 +6,7 @@
   "scripts": {
     "build": "rsbuild build",
     "check": "tsc --noEmit",
-    "dev": "rsbuild",
+    "dev": "rsbuild dev",
     "lint": "rslint",
     "preview": "rsbuild preview",
     "test": "node --experimental-strip-types ./test-water.ts"
@@ -19,6 +19,6 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "goose3d": "file:../../web"
+    "goose3d": "^0.1.0"
   }
 }
