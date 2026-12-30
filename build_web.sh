@@ -8,6 +8,7 @@
 #   ./build_web.sh --viewer --serve build and serve the model viewer
 #   ./build_web.sh --reference-checks --serve build and serve WebGL API checks
 #   ./build_web.sh --animation-benchmark --serve build and serve the morph benchmark
+#   ./build_web.sh --anime --serve   build and serve the anime character demo
 #   ./build_web.sh --gs3d        build web/gs3d/app.js for the gs3d package facade
 #
 # Emscripten is expected in .toolchain/emsdk (see README) or on PATH.
@@ -29,7 +30,7 @@ command -v goose >/dev/null || { echo "goose not found: put the Goose compiler o
 # Each page has its own linked renderer. Refresh all of them when the backend
 # changes; building one page cannot update another page's app.wasm.
 if [ "${1:-}" = "--all" ]; then
-  for mode in "" --game --siege --viewer --benchmark --animation-benchmark --reference-checks; do
+  for mode in "" --game --siege --viewer --benchmark --animation-benchmark --reference-checks --anime; do
     if [ -n "$mode" ]; then "$0" "$mode"; else "$0"; fi
   done
   python3 tools/check_web_builds.py
@@ -56,6 +57,10 @@ elif [ "${1:-}" = "--siege" ]; then
   root=src/siege_web.goose
   output=web/siege/app.js
   exports='["_g3_host_start","_g3_app_init","_g3_app_frame","_g3_app_shutdown","_siege_reset","_siege_wave","_siege_health","_siege_score","_siege_state","_siege_alive","_siege_dash","_siege_drawn","_g3_input_key","_g3_input_mouse","_g3_input_pointer","_g3_input_pointer_button","_g3_input_pointer_wheel","_g3_input_pointer_locked","_g3_input_resize","_malloc","_free"]'
+elif [ "${1:-}" = "--anime" ]; then
+  root=src/anime_web.goose
+  output=web/anime/app.js
+  exports='["_g3_host_start","_g3_app_init","_g3_app_frame","_g3_app_shutdown","_anime_timescale","_anime_paused","_anime_shadows","_anime_pixel_ratio","_g3_input_key","_g3_input_mouse","_g3_input_pointer","_g3_input_pointer_button","_g3_input_pointer_wheel","_g3_input_pointer_locked","_g3_input_resize","_malloc","_free"]'
 elif [ "${1:-}" = "--viewer" ]; then
   root=src/viewer_web.goose
   output=web/viewer/app.js

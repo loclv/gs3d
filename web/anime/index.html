@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anime Character</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #a9bce0; color: #1d2438; font: 15px/1.4 system-ui, sans-serif; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .hud { position: fixed; top: 24px; left: 24px; pointer-events: none; }
+    .eyebrow { color: #3d4f8f; text-transform: uppercase; letter-spacing: .18em; font-size: 11px; font-weight: 700; }
+    h1 { margin: 4px 0 10px; font-size: clamp(25px, 5vw, 38px); letter-spacing: -.04em; }
+    #stats { font-size: 14px; font-weight: 600; color: #2c3a66; }
+    #stats .on { color: #1c7a4d; }
+    #stats .off { color: #b0413e; }
+    .help { color: #33436e; max-width: 320px; margin-top: 8px; }
+    kbd { background: #ffffff70; border-radius: 3px; padding: 0 5px; font: inherit; }
+    #message { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: #a9bce0d9; padding: 24px; }
+    #message.hidden { display: none; }
+    #message h2 { font-size: 36px; margin: 0 0 8px; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" aria-label="Anime character demo"></canvas>
+  <div class="hud">
+    <div class="eyebrow">A goose-3d demo</div>
+    <h1>Anime Character</h1>
+    <div id="stats">…</div>
+    <p class="help">Move the pointer to look · right-drag orbits · wheel zooms · click to jump.<br>
+      <kbd>−</kbd>/<kbd>=</kbd> time scale · <kbd>P</kbd> pause · <kbd>R</kbd> pixel ratio · <kbd>S</kbd> shadows</p>
+  </div>
+  <div id="message" role="status"><h2>Loading…</h2></div>
+  <script type="module" src="./anime.js"></script>
+</body>
+</html>

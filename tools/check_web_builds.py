@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BUNDLES = ("", "game", "siege", "viewer", "benchmark", "benchmark/animation",
-           "viewer/reference")
+           "viewer/reference", "anime")
 for bundle in BUNDLES:
     folder = ROOT / "web" / bundle
     module = folder / "app.js"

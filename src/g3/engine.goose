@@ -53,6 +53,8 @@ let KEY_S = 83;
 let KEY_W = 87;
 let KEY_MINUS = 189;
 let KEY_PLUS = 187;
+let KEY_P = 80;
+let KEY_R = 82;
 
 var g_width: i32 = 1280;
 var g_height: i32 = 720;
