@@ -255,6 +255,36 @@ fn mesh_close(_fv: i64, _fi: i64) -> i32 {
     return id;
 }
 
+// Stage a transformed copy of an existing mesh into the current build batch.
+// Positions use the matrix, normals the inverse transpose, and tangents the
+// matrix's linear part; UVs and vertex colours are preserved. Close the batch
+// with mesh_close to turn the staged copies into one mesh.
+fn mesh_append(id: i32, transform: Mat4) -> bool {
+    guard mesh_handle_valid(mesh_handle(id)) else { return false; }
+    let m = mesh(id);
+    for i in 0..m.index_count {
+        let index = g_indices[m.first_index + i] as i64;
+        guard index >= 0 && index < m.vertex_count else { return false; }
+    }
+    let normal_matrix = mat4_transpose(mat4_invert(transform));
+    let base = g_build_verts.len as u32;
+    for i in 0..m.vertex_count {
+        let v = g_verts[m.first_vertex + i];
+        var nv = v;
+        nv.pos = mat4_apply(transform, v.pos);
+        nv.normal = mat4_apply_dir(normal_matrix, v.normal);
+        let normal_length = length(nv.normal);
+        if normal_length > 0.000001 { nv.normal = nv.normal / normal_length; }
+        let tangent = mat4_apply_dir(transform, float3 { v.tangent.x, v.tangent.y, v.tangent.z });
+        nv.tangent = float4 { tangent.x, tangent.y, tangent.z, v.tangent.w };
+        g_build_verts.push(nv);
+    }
+    for i in 0..m.index_count {
+        g_build_indices.push(base + g_indices[m.first_index + i]);
+    }
+    return true;
+}
+
 // Asset meshes retain CPU geometry for picking. Their released spans are
 // independently reused and coalesced; ordinary mesh handles remain permanent.
 fn mesh_asset_create(verts: const Vertex[:], indices: const u32[:]) -> i32 {

@@ -174,7 +174,9 @@ What the API gives you:
   All take optional path arguments.
 * Meshes — `mesh_cube(half)`, `mesh_sphere(radius, rings, segments)`,
   `mesh_plane(size, tiles)`, plus `push_vertex`/`push_triangle`/`mesh_close`
-  for your own geometry. Pushes stage one mesh and `mesh_close(fv, fi)` closes
+  for your own geometry. `mesh_append(id, transform)` stages a transformed
+  copy of an existing mesh into the same batch, so one `mesh_close` can merge
+  static geometry. Pushes stage one mesh and `mesh_close(fv, fi)` closes
   that batch; the two offset arguments remain accepted for source compatibility.
   `mesh_compact()` packs live geometry and reuploads it without changing mesh IDs.
   `mesh_handle` and `mesh_handle_valid` check ordinary

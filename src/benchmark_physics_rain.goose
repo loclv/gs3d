@@ -3,7 +3,7 @@ import vec;
 import g3.scene;
 import g3.physics;
 
-extern "gs_os_clock_ns" fn clock_ns() -> i64;
+extern fn clock_ns() -> i64 = "gs_os_clock_ns";
 
 // Continuous rain of boxes onto a floor: keeps both engines in the
 // active-contact regime (unlike a settling pile, nothing sleeps).

@@ -63,7 +63,8 @@ and the [Three.js roadmap](threejs-roadmap.md).
 
 * Mesh arena with primitives (`mesh_cube`, `mesh_sphere`, `mesh_plane`,
   `push_grid`), custom vertex pushes with up to eight UV sets, tangents
-  and vertex colours, checked handles, removal and `mesh_compact()`.
+  and vertex colours, checked handles, `mesh_append` for transformed copies
+  in one batch, removal and `mesh_compact()`.
   Asset-owned meshes support CPU position/normal/tangent updates for
   CPU-side deformation.
 * Textures: RGBA8, sRGB, linear RGBA32F HDR, RGBA16F, and 3D textures;

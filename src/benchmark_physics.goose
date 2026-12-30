@@ -3,7 +3,7 @@ import vec;
 import g3.scene;
 import g3.physics;
 
-extern "gs_os_clock_ns" fn clock_ns() -> i64;
+extern fn clock_ns() -> i64 = "gs_os_clock_ns";
 
 fn main() {
     // 20x20 grid of dynamic spheres spaced 2 units apart — mostly separated.

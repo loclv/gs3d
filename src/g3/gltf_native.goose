@@ -1390,21 +1390,23 @@ fn native_glb_load_selected(path: const u8[:], requested_mesh_index: i64, primit
         }
         for vertex in 0..positions.count {
             var weight_sum: f32 = 0.0;
-            var vertex_influences: NativeGlbSkinInfluence[4];
             for influence in 4 {
                 let joint_value, joint_value_ok = glb_attribute_value(bytes[..], 0, joint_attributes, vertex, influence);
                 let weight_value, weight_value_ok = glb_attribute_value(bytes[..], 0, weight_attributes, vertex, influence);
                 let joint_index = joint_value as i32;
                 guard joint_value_ok && weight_value_ok && joint_value >= 0.0 && joint_value < 1024.0 &&
                       joint_value == floor(joint_value) && joint_index >= 0 && joint_index < skin_joint_count && weight_value >= 0.0 else { return NativeGlbModel { .. }, false; }
-                vertex_influences[influence] = NativeGlbSkinInfluence { joint_index: joint_index, weight: weight_value, .. };
                 weight_sum += weight_value;
             }
             guard weight_sum <= 3.4e38 else { return NativeGlbModel { .. }, false; }
             for influence in 4 {
-                var item = vertex_influences[influence];
-                if weight_sum > 1e-8 { item.weight /= weight_sum; }
-                skin_influences.push(item);
+                let joint_value, joint_value_ok = glb_attribute_value(bytes[..], 0, joint_attributes, vertex, influence);
+                let weight_value, weight_value_ok = glb_attribute_value(bytes[..], 0, weight_attributes, vertex, influence);
+                let joint_index = joint_value as i32;
+                guard joint_value_ok && weight_value_ok else { return NativeGlbModel { .. }, false; }
+                var w = weight_value;
+                if weight_sum > 1e-8 { w /= weight_sum; }
+                skin_influences.push(NativeGlbSkinInfluence { joint_index: joint_index, weight: w, active: true });
             }
         }
     }

@@ -2383,6 +2383,44 @@ fn case_asset_mesh_update() {
     testing::check(is_color(g3::read_pixel(188, 200), 255, 0, 255, 2), "the original left-side position is no longer rendered");
 }
 
+// Two translated copies of one cube merge into a single mesh: 48 vertices,
+// 72 indices, one draw item, and both silhouettes on screen. The first vertex
+// of a separately scaled copy checks the inverse-transpose normal path.
+fn case_mesh_append() {
+    g3::scene_clear();
+    flat_camera();
+    let cube = g3::mesh_cube(1.0);
+
+    let scaled_ok = g3::mesh_append(cube, g3::mat4_trs(float3_0, float3_0, float3 { 2.0, 1.0, 1.0 }));
+    let scaled = g3::mesh_close(0, 0);
+    let sm = g3::mesh(scaled);
+    let first = g3::g_verts[sm.first_vertex];
+    testing::check(scaled_ok && scaled >= 0 && sm.vertex_count == 24 && sm.index_count == 36,
+                   "mesh_append stages one transformed copy");
+    testing::check(abs(first.pos.x - 2.0) < 0.001 && abs(first.normal.x - 1.0) < 0.001 &&
+                   abs(first.normal.y) < 0.001 && abs(first.normal.z) < 0.001,
+                   "mesh_append transforms positions and normals");
+
+    let merged_ok = g3::mesh_append(cube, g3::mat4_translate(float3 { -1.5, 0.0, 0.0 })) &&
+                    g3::mesh_append(cube, g3::mat4_translate(float3 { 1.5, 0.0, 0.0 }));
+    let merged = g3::mesh_close(0, 0);
+    let mm = g3::mesh(merged);
+    testing::check(merged_ok && merged >= 0 && mm.vertex_count == 48 && mm.index_count == 72 &&
+                   abs(mm.bounds.lo.x - -2.5) < 0.001 && abs(mm.bounds.hi.x - 2.5) < 0.001,
+                   "mesh_append merges transformed copies into one mesh");
+    let n .= g3::node(g3::node_add(merged));
+    n.unlit = true;
+    n.color = float4_1;
+    n.spec = 0.0;
+    g3::frame(1.0 / 60.0);
+    testing::check(g3::stats().drawn == 1 && g3::stats().triangles == 24,
+                   "merged mesh draws once with combined triangles");
+    testing::check(is_color(g3::read_pixel(44, 200), 255, 255, 255, 2) &&
+                   is_color(g3::read_pixel(355, 200), 255, 255, 255, 2) &&
+                   is_color(g3::read_pixel(200, 200), 255, 0, 255, 2),
+                   "merged mesh renders both transformed copies");
+}
+
 fn main() {
     guard g3::init(W, H, "g3 self-test") else {
         print("g3: no surface to draw on");
@@ -2432,6 +2470,7 @@ fn main() {
     case_occlusion_map();
     case_emissive_material();
     case_asset_mesh_update();
+    case_mesh_append();
     case_ordinary_mesh_removal();
     case_ordinary_texture_removal();
     case_mesh_compaction();

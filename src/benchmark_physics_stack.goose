@@ -3,7 +3,7 @@ import vec;
 import g3.scene;
 import g3.physics;
 
-extern "gs_os_clock_ns" fn clock_ns() -> i64;
+extern fn clock_ns() -> i64 = "gs_os_clock_ns";
 
 fn main() {
     // Static floor plus a 10x10 grid of dynamic boxes stacked 10 high —
